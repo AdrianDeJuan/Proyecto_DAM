@@ -6,7 +6,12 @@ const validate = require('../middlewares/validation.middleware');
 
 const router = express.Router();
 
-const allowedStatuses = ['available', 'reserved', 'sold'];
+const allowedStatuses = ['available', 'reserved', 'sold', 'draft'];
+
+const mongoIdSchema = z.string().regex(
+  /^[a-fA-F0-9]{24}$/,
+  'Debe ser un MongoId válido'
+);
 
 const productFields = {
   name: z.string().trim()
@@ -15,39 +20,37 @@ const productFields = {
   description: z.string().trim()
     .min(5, 'description debe tener al menos 5 caracteres')
     .max(2000, 'description no puede superar 2000 caracteres'),
-  price: z.coerce.number().finite('price debe ser un número válido')
-    .min(0, 'price no puede ser negativo'),
-  category: z.string().trim()
-    .min(2, 'category debe tener al menos 2 caracteres')
-    .max(80, 'category no puede superar 80 caracteres'),
-  status: z.enum(allowedStatuses),
-  seller: z.string().trim()
-    .min(2, 'seller debe tener al menos 2 caracteres')
-    .max(120, 'seller no puede superar 120 caracteres'),
-  images: z.array(z.string().url('cada imagen debe ser una URL válida'))
-    .max(10, 'images no puede contener más de 10 elementos'),
+
+  // Ahora category, seller y location son referencias ObjectId (strings de 24 hex)
+
+  category: mongoIdSchema,
+  seller: mongoIdSchema,
+  location: mongoIdSchema,
+
+  status: z.enum(allowedStatuses, {
+    message: 'status debe ser available, reserved, sold o draft'
+  }),
+
   slug: z.string().trim().min(1, 'slug no puede estar vacío').max(160)
 };
 
 const createProductSchema = z.object({
   name: productFields.name,
   description: productFields.description,
-  price: productFields.price,
-  category: productFields.category,
+  category: productFields.category,   // ID de la categoría
+  seller: productFields.seller,       // ID del vendedor
+  location: productFields.location,   // ID de la ubicación/punto de encuentro
   status: productFields.status.optional(),
-  seller: productFields.seller,
-  images: productFields.images.optional(),
   slug: productFields.slug.optional()
 });
 
 const updateProductSchema = z.object({
   name: productFields.name.optional(),
   description: productFields.description.optional(),
-  price: productFields.price.optional(),
   category: productFields.category.optional(),
-  status: productFields.status.optional(),
   seller: productFields.seller.optional(),
-  images: productFields.images.optional(),
+  location: productFields.location.optional(),
+  status: productFields.status.optional(),
   slug: productFields.slug.optional()
 }).refine((data) => Object.keys(data).length > 0, {
   message: 'Debes enviar al menos un campo para actualizar'
