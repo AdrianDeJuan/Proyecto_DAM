@@ -1,45 +1,28 @@
 const express = require('express');
 const { z } = require('zod');
-
 const productController = require('../controllers/product.controller');
 const validate = require('../middlewares/validation.middleware');
 
 const router = express.Router();
-
 const allowedStatuses = ['available', 'reserved', 'sold', 'draft'];
-
-const mongoIdSchema = z.string().regex(
-  /^[a-fA-F0-9]{24}$/,
-  'Debe ser un MongoId válido'
-);
+const mongoIdSchema = z.string().regex(/^[a-fA-F0-9]{24}$/, 'Debe ser un MongoId válido');
 
 const productFields = {
-  name: z.string().trim()
-    .min(2, 'name debe tener al menos 2 caracteres')
-    .max(120, 'name no puede superar 120 caracteres'),
-  description: z.string().trim()
-    .min(5, 'description debe tener al menos 5 caracteres')
-    .max(2000, 'description no puede superar 2000 caracteres'),
-
-  // Ahora category, seller y location son referencias ObjectId (strings de 24 hex)
-
+  name: z.string().trim().min(2, 'name debe tener al menos 2 caracteres').max(120, 'name no puede superar 120 caracteres'),
+  description: z.string().trim().min(5, 'description debe tener al menos 5 caracteres').max(2000, 'description no puede superar 2000 caracteres'),
   category: mongoIdSchema,
   seller: mongoIdSchema,
   location: mongoIdSchema,
-
-  status: z.enum(allowedStatuses, {
-    message: 'status debe ser available, reserved, sold o draft'
-  }),
-
+  status: z.enum(allowedStatuses, { message: 'status debe ser available, reserved, sold o draft' }),
   slug: z.string().trim().min(1, 'slug no puede estar vacío').max(160)
 };
 
 const createProductSchema = z.object({
   name: productFields.name,
   description: productFields.description,
-  category: productFields.category,   // ID de la categoría
-  seller: productFields.seller,       // ID del vendedor
-  location: productFields.location,   // ID de la ubicación/punto de encuentro
+  category: productFields.category,
+  seller: productFields.seller,
+  location: productFields.location,
   status: productFields.status.optional(),
   slug: productFields.slug.optional()
 });
@@ -56,85 +39,20 @@ const updateProductSchema = z.object({
   message: 'Debes enviar al menos un campo para actualizar'
 });
 
-const isActiveSchema = z.object({
-  isActive: z.boolean({ invalid_type_error: 'isActive debe ser booleano' })
-});
-
-const changeStatusSchema = z.object({
-  status: productFields.status
-});
-
-const idParamsSchema = z.object({
-  id: z.string().regex(/^[a-fA-F0-9]{24}$/, 'id debe ser un MongoId válido')
-});
-
-const slugParamsSchema = z.object({
-  slug: z.string().trim().min(1, 'slug es obligatorio')
-});
-
-const queryNumber = (defaultValue, minimum, maximum) => z.preprocess(
-  (value) => {
-    if (value === undefined || value === '') return defaultValue;
-    return typeof value === 'string' ? Number(value) : value;
-  },
-  z.number().int().min(minimum).max(maximum)
-);
-
-const optionalQueryNumber = z.preprocess(
-  (value) => {
-    if (value === undefined || value === '') return undefined;
-    return typeof value === 'string' ? Number(value) : value;
-  },
-  z.number().finite().min(0).optional()
-);
-
-const listQuerySchema = z.object({
-  page: queryNumber(1, 1, Number.MAX_SAFE_INTEGER),
-  limit: queryNumber(10, 1, 100),
-  search: z.string().trim().optional(),
-  category: z.string().trim().optional(),
-  status: productFields.status.optional(),
-  seller: z.string().trim().optional(),
-  minPrice: optionalQueryNumber,
-  maxPrice: optionalQueryNumber,
-  sortBy: z.enum(['createdAt', 'updatedAt', 'price', 'name']).default('createdAt'),
-  order: z.enum(['asc', 'desc']).default('desc')
-}).superRefine((query, context) => {
-  if (
-    query.minPrice !== undefined &&
-    query.maxPrice !== undefined &&
-    query.minPrice > query.maxPrice
-  ) {
-    context.addIssue({
-      code: z.ZodIssueCode.custom,
-      path: ['maxPrice'],
-      message: 'maxPrice debe ser mayor o igual que minPrice'
-    });
-  }
-});
+const isActiveSchema = z.object({ isActive: z.boolean({ invalid_type_error: 'isActive debe ser booleano' }) });
+const changeStatusSchema = z.object({ status: productFields.status });
+const idParamsSchema = z.object({ id: mongoIdSchema });
+const slugParamsSchema = z.object({ slug: z.string().trim().min(1, 'slug es obligatorio') });
 
 /**
  * @swagger
  * /api/products:
  *   get:
  *     tags: [Products]
- *     summary: Listar productos no eliminados
- *     parameters:
- *       - $ref: '#/components/parameters/Page'
- *       - $ref: '#/components/parameters/Limit'
- *       - $ref: '#/components/parameters/Search'
- *       - $ref: '#/components/parameters/Category'
- *       - $ref: '#/components/parameters/Status'
- *       - $ref: '#/components/parameters/Seller'
- *       - $ref: '#/components/parameters/MinPrice'
- *       - $ref: '#/components/parameters/MaxPrice'
- *       - $ref: '#/components/parameters/SortBy'
- *       - $ref: '#/components/parameters/Order'
+ *     summary: Obtener todos los productos no eliminados
  *     responses:
  *       200:
- *         description: Lista paginada de productos
- *       400:
- *         description: Parámetros inválidos
+ *         description: Lista completa de productos
  *   post:
  *     tags: [Products]
  *     summary: Crear producto
@@ -150,7 +68,7 @@ const listQuerySchema = z.object({
  *       400:
  *         description: Datos inválidos
  */
-router.get('/', validate(listQuerySchema, 'query'), productController.getProducts);
+router.get('/', productController.getAll);
 router.post('/', validate(createProductSchema), productController.createProduct);
 
 /**
@@ -178,25 +96,22 @@ router.get('/slug/:slug', validate(slugParamsSchema, 'params'), productControlle
  * /api/products/{id}/soft-delete:
  *   patch:
  *     tags: [Products]
- *     summary: Soft delete del producto
+ *     summary: Eliminar producto lógicamente
  *     parameters:
  *       - $ref: '#/components/parameters/ProductId'
  *     responses:
  *       200:
  *         description: Producto marcado como eliminado
- *       400:
- *         description: ID inválido
  *       404:
  *         description: Producto no encontrado
  */
 router.patch('/:id/soft-delete', validate(idParamsSchema, 'params'), productController.softDeleteProduct);
-
 /**
  * @swagger
  * /api/products/{id}/is-active:
  *   patch:
  *     tags: [Products]
- *     summary: Actualizar isActive
+ *     summary: Activar o desactivar producto
  *     parameters:
  *       - $ref: '#/components/parameters/ProductId'
  *     requestBody:
@@ -207,25 +122,15 @@ router.patch('/:id/soft-delete', validate(idParamsSchema, 'params'), productCont
  *             $ref: '#/components/schemas/IsActiveInput'
  *     responses:
  *       200:
- *         description: isActive actualizado
- *       400:
- *         description: ID o datos inválidos
- *       404:
- *         description: Producto no encontrado
+ *         description: Estado de actividad actualizado
  */
-router.patch(
-  '/:id/is-active',
-  validate(idParamsSchema, 'params'),
-  validate(isActiveSchema),
-  productController.updateProductIsActive
-);
-
+router.patch('/:id/is-active', validate(idParamsSchema, 'params'), validate(isActiveSchema), productController.updateProductIsActive);
 /**
  * @swagger
  * /api/products/{id}/change-status:
  *   patch:
  *     tags: [Products]
- *     summary: Cambiar el estado del producto
+ *     summary: Cambiar estado del producto
  *     parameters:
  *       - $ref: '#/components/parameters/ProductId'
  *     requestBody:
@@ -236,25 +141,15 @@ router.patch(
  *             $ref: '#/components/schemas/StatusInput'
  *     responses:
  *       200:
- *         description: Estado actualizado
- *       400:
- *         description: ID o status inválido
- *       404:
- *         description: Producto no encontrado
+ *         description: Estado del producto actualizado
  */
-router.patch(
-  '/:id/change-status',
-  validate(idParamsSchema, 'params'),
-  validate(changeStatusSchema),
-  productController.changeProductStatus
-);
-
+router.patch('/:id/change-status', validate(idParamsSchema, 'params'), validate(changeStatusSchema), productController.changeProductStatus);
 /**
  * @swagger
  * /api/products/{id}/restore-delete:
  *   patch:
  *     tags: [Products]
- *     summary: Restaurar un producto eliminado lógicamente
+ *     summary: Restaurar producto eliminado
  *     parameters:
  *       - $ref: '#/components/parameters/ProductId'
  *     responses:
@@ -264,7 +159,6 @@ router.patch(
  *         description: Producto eliminado no encontrado
  */
 router.patch('/:id/restore-delete', validate(idParamsSchema, 'params'), productController.restoreDeletedProduct);
-
 /**
  * @swagger
  * /api/products/{id}:
@@ -276,8 +170,6 @@ router.patch('/:id/restore-delete', validate(idParamsSchema, 'params'), productC
  *     responses:
  *       200:
  *         description: Producto encontrado
- *       400:
- *         description: ID inválido
  *       404:
  *         description: Producto no encontrado
  *   patch:
@@ -295,16 +187,9 @@ router.patch('/:id/restore-delete', validate(idParamsSchema, 'params'), productC
  *       200:
  *         description: Producto actualizado
  *       400:
- *         description: ID o datos inválidos
- *       404:
- *         description: Producto no encontrado
+ *         description: Datos inválidos
  */
 router.get('/:id', validate(idParamsSchema, 'params'), productController.getProductById);
-router.patch(
-  '/:id',
-  validate(idParamsSchema, 'params'),
-  validate(updateProductSchema),
-  productController.updateProduct
-);
+router.patch('/:id', validate(idParamsSchema, 'params'), validate(updateProductSchema), productController.updateProduct);
 
 module.exports = router;

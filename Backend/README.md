@@ -1,6 +1,6 @@
 # Second-Hand Store API — MongoDB + Zod
 
-API REST para gestionar productos de segunda mano con Express y MongoDB/Mongoose. La estructura sigue la separación de responsabilidades de la plantilla de referencia y valida las peticiones con **Zod**, sin Express Validator.
+API REST sencilla para una tienda de segunda mano con Express, MongoDB, Mongoose y validación con Zod.
 
 ## Arquitectura
 
@@ -9,29 +9,22 @@ src/
 ├── app.js
 ├── server.js
 ├── config/
-│   ├── database.js
-│   └── swagger.js
 ├── controllers/
 ├── middlewares/
-│   ├── error.middleware.js
-│   └── validation.middleware.js
 ├── models/
 ├── repositories/
 ├── routes/
 ├── seeders/
 ├── services/
 └── utils/
-    ├── app-error.js
-    └── slug.util.js
 ```
 
-Flujo principal: `routes → controllers → services → repositories → models`.
+El flujo es `routes → controllers → services → repositories → models`. Las rutas validan los datos de entrada, los servicios comprueban las reglas y relaciones básicas, y los repositorios realizan las consultas a MongoDB.
 
-## Requisitos e instalación
+## Requisitos e inicio
 
 - Node.js 20 o superior
 - MongoDB local o MongoDB Atlas
-- npm
 
 ```bash
 npm install
@@ -43,133 +36,91 @@ Copia `.env.example` a `.env` y configura `MONGODB_URI`.
 npm run dev
 ```
 
-Producción/local:
+También puedes iniciar con `npm start`.
 
-```bash
-npm start
-```
+## Rutas disponibles
 
-## Variables de entorno
+Todas las entidades tienen listado (`GET /`), consulta por ID (`GET /:id`), creación (`POST /`), actualización (`PATCH /:id`), borrado lógico (`PATCH /:id/soft-delete`) y restauración (`PATCH /:id/restore-delete`). Las que tienen `isActive` permiten actualizarlo con `PATCH /:id/is-active`.
 
-```env
-NODE_ENV=development
-PORT=3000
-MONGODB_URI=mongodb://127.0.0.1:27017/second_hand_store
-CORS_ORIGIN=http://localhost:4200,http://localhost:3000
-```
-
-## Endpoints
-
-Base: `/api/products`
-
-| Método | Ruta | Acción |
+| Entidad | Base URL | Notas |
 |---|---|---|
-| GET | `/api/products` | Listar y filtrar productos no eliminados |
-| POST | `/api/products` | Crear producto |
-| GET | `/api/products/:id` | Obtener por ID |
-| PATCH | `/api/products/:id` | Actualizar producto |
-| PATCH | `/api/products/:id/soft-delete` | Soft delete |
-| PATCH | `/api/products/:id/is-active` | Actualizar únicamente `isActive` |
-| PATCH | `/api/products/:id/change-status` | Actualizar únicamente `status` |
-| PATCH | `/api/products/:id/restore-delete` | Restaurar un producto eliminado |
-| GET | `/api/products/slug/:slug` | Obtener por slug |
+| Productos | `/api/products` | Devuelve todos los productos no eliminados; también permite buscar por ID o slug y cambiar el estado. |
+| Categorías | `/api/categories` | Genera slug a partir del nombre si no se envía. |
+| Ubicaciones | `/api/locations` | Ciudad, calle y código postal. |
+| Roles | `/api/roles` | Nombre, descripción y permisos. |
+| Usuarios | `/api/users` | Relaciona `role` y, opcionalmente, `location` por ObjectId. |
+| Vendedores | `/api/sellers` | `user` debe apuntar a un usuario activo con rol `seller`. |
+| Variantes | `/api/variants` | El precio y el stock viven aquí; cada variante apunta a un producto. |
+| Imágenes | `/api/images` | Se relacionan mediante `entityType` y `entityId`. |
 
-No existe endpoint `DELETE` para eliminar productos físicamente. El método `deleteMany` solo se utiliza en los comandos locales de seed.
-
-### Crear producto
+### Producto
 
 `POST /api/products`
 
 ```json
 {
-  "name": "Nintendo Switch OLED",
-  "description": "Consola usada en buen estado.",
-  "price": 250,
-  "category": "Videojuegos",
-  "status": "available",
-  "seller": "Pedro Ruiz",
-  "images": ["https://example.com/switch.jpg"]
+  "name": "Bicicleta de montaña",
+  "description": "Bicicleta usada en buen estado.",
+  "category": "68b7f8d5d4e7a7a2d2c5f123",
+  "seller": "68b7f8d5d4e7a7a2d2c5f124",
+  "location": "68b7f8d5d4e7a7a2d2c5f125",
+  "status": "available"
 }
 ```
 
-Si no se envía `slug`, se genera a partir de `name`.
+`category`, `seller` y `location` son ObjectId de sus respectivas colecciones. El `slug` se genera a partir del nombre y se hace único. El precio no está en Producto; se crea una Variante con `product`, `sku`, `price` y, si hace falta, `stock`.
 
-### Actualizar producto
-
-`PATCH /api/products/:id`
-
-```json
-{
-  "price": 230
-}
-```
-
-Se debe enviar al menos un campo válido.
-
-### Soft delete y restauración
+El listado devuelve todos los productos no eliminados (incluidos inactivos, reservados, vendidos y borradores), sin filtros ni paginación:
 
 ```http
-PATCH /api/products/:id/soft-delete
-PATCH /api/products/:id/restore-delete
+GET /api/products
 ```
 
-Estas operaciones establecen o restablecen `deletedAt`. No borran físicamente el registro y no cambian `isActive` ni `status`.
+Los estados de Producto son `available`, `reserved`, `sold` y `draft`.
 
-### Actualizar campos de estado
+### Variante
 
-`PATCH /api/products/:id/is-active`
-
-```json
-{ "isActive": false }
-```
-
-`PATCH /api/products/:id/change-status`
-
-```json
-{ "status": "reserved" }
-```
-
-Los estados permitidos son `available`, `reserved` y `sold`.
-
-### Listado
-
-Admite `page`, `limit`, `search`, `category`, `status`, `seller`, `minPrice`, `maxPrice`, `sortBy` y `order`.
-
-```text
-GET /api/products?page=1&limit=10&search=bici&sortBy=price&order=asc
-```
-
-Los parámetros de consulta también se validan con Zod.
-
-## Respuestas de error
-
-Las validaciones inválidas devuelven `400` y detalles por campo. La respuesta conserva el formato:
+`POST /api/variants`
 
 ```json
 {
-  "success": false,
-  "data": null,
-  "error": {
-    "message": "Error de validación",
-    "code": "VALIDATION_ERROR",
-    "details": [
-      {
-        "field": "price",
-        "message": "price no puede ser negativo"
-      }
-    ]
-  }
+  "product": "68b7f8d5d4e7a7a2d2c5f126",
+  "sku": "BICI-001",
+  "price": 120,
+  "stock": 1,
+  "status": "available"
 }
 ```
 
-Las rutas inexistentes devuelven `404` con código `ROUTE_NOT_FOUND`. Los errores de slug duplicado devuelven `409`.
+### Otras operaciones
+
+```http
+PATCH /api/products/:id/is-active
+PATCH /api/products/:id/change-status
+PATCH /api/products/:id/soft-delete
+PATCH /api/products/:id/restore-delete
+GET /api/products/slug/:slug
+GET /api/categories/slug/:slug
+GET /api/variants/sku/:sku
+GET /api/variants/product/:productId
+GET /api/users/email/:email
+GET /api/sellers/user/:userId
+GET /api/roles/name/:name
+GET /api/images?entityType=Product&entityId=:productId
+```
+
+Para activar o desactivar un registro, el cuerpo es `{ "isActive": false }`. Para cambiar el estado de un producto o variante, se envía `{ "status": "reserved" }`.
+
+## Respuestas y errores
+
+Las respuestas correctas usan el formato `{ "success": true, "data": ..., "error": null }`. `GET /api/products` devuelve el array de productos sin paginación. Las peticiones inválidas devuelven `400`; los registros no encontrados, `404`; los valores únicos duplicados, `409`.
 
 ## Swagger
 
 - UI: `http://localhost:3000/api-docs`
 - OpenAPI JSON: `http://localhost:3000/api-docs.json`
 
-## Seed de desarrollo
+## Datos de prueba
 
 ```bash
 npm run seed
@@ -177,4 +128,4 @@ npm run seed:clear
 npm run seed:reset
 ```
 
-`seed:clear` y `seed:reset` son comandos locales que modifican la colección; no existe una ruta HTTP de borrado físico.
+`seed:clear` y `seed:reset` borran colecciones de forma local para pruebas; no hay una ruta HTTP de borrado físico.

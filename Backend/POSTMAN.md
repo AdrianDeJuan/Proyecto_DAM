@@ -1,20 +1,29 @@
-# Postman
+# Pruebas rápidas en Postman
 
 Base URL: `http://localhost:3000`
 
-## Health
+## Salud de la API
 
 ```http
 GET /health
 ```
 
-## Listar productos
+## Endpoints por entidad
 
-```http
-GET /api/products?page=1&limit=10
-```
+- Productos: `/api/products`
+- Categorías: `/api/categories`
+- Ubicaciones: `/api/locations`
+- Roles: `/api/roles`
+- Usuarios: `/api/users`
+- Vendedores: `/api/sellers`
+- Variantes: `/api/variants`
+- Imágenes: `/api/images`
 
-## Crear
+Para cada recurso se puede listar con `GET /`, consultar con `GET /:id`, crear con `POST /`, actualizar con `PATCH /:id`, realizar borrado lógico con `PATCH /:id/soft-delete` y restaurar con `PATCH /:id/restore-delete`. Los recursos con `isActive` tienen `PATCH /:id/is-active`.
+
+## Crear producto
+
+Antes deben existir la categoría, el vendedor y la ubicación. Sus IDs se obtienen con las consultas a sus endpoints.
 
 ```http
 POST /api/products
@@ -25,90 +34,94 @@ Content-Type: application/json
 {
   "name": "Nintendo Switch OLED",
   "description": "Consola usada en buen estado.",
-  "price": 250,
-  "category": "Videojuegos",
-  "status": "available",
-  "seller": "Pedro Ruiz",
-  "images": ["https://example.com/switch.jpg"]
+  "category": "68b7f8d5d4e7a7a2d2c5f123",
+  "seller": "68b7f8d5d4e7a7a2d2c5f124",
+  "location": "68b7f8d5d4e7a7a2d2c5f125",
+  "status": "available"
 }
 ```
 
-## Obtener por ID o slug
+`category`, `seller` y `location` son ObjectId. No se envía `price` ni `images` en Producto: el precio se guarda en Variante y las imágenes en la colección Imagen.
+
+## Crear variante con precio y stock
 
 ```http
-GET /api/products/{{productId}}
-GET /api/products/slug/{{productSlug}}
-```
-
-## Actualizar producto
-
-```http
-PATCH /api/products/{{productId}}
+POST /api/variants
 Content-Type: application/json
 ```
 
 ```json
 {
-  "price": 230
+  "product": "68b7f8d5d4e7a7a2d2c5f126",
+  "sku": "SWITCH-OLED-001",
+  "price": 250,
+  "stock": 1,
+  "status": "available"
 }
 ```
 
-## Soft delete
+## Crear imagen
 
 ```http
-PATCH /api/products/{{productId}}/soft-delete
+POST /api/images
+Content-Type: application/json
 ```
 
-No requiere body.
+```json
+{
+  "url": "https://example.com/switch.jpg",
+  "entityType": "Product",
+  "entityId": "68b7f8d5d4e7a7a2d2c5f126",
+  "isMain": true,
+  "order": 0
+}
+```
 
-## Activar / desactivar
+Valores permitidos para `entityType`: `User`, `Seller`, `Variant` y `Product`.
+
+## Listar productos
+
+El endpoint devuelve todos los productos no eliminados, sin filtros ni paginación.
+
+```http
+GET /api/products
+```
+
+## Consultas por identificador natural
+
+```http
+GET /api/products/slug/:slug
+GET /api/categories/slug/:slug
+GET /api/variants/sku/:sku
+GET /api/variants/product/:productId
+GET /api/users/email/:email
+GET /api/sellers/user/:userId
+GET /api/roles/name/:name
+```
+
+## Cambios de estado y borrado lógico
 
 ```http
 PATCH /api/products/{{productId}}/is-active
-Content-Type: application/json
-```
-
-```json
-{
-  "isActive": false
-}
-```
-
-## Cambiar status
-
-```http
 PATCH /api/products/{{productId}}/change-status
-Content-Type: application/json
-```
-
-```json
-{
-  "status": "reserved"
-}
-```
-
-Valores permitidos: `available`, `reserved`, `sold`.
-
-## Restaurar soft delete
-
-```http
+PATCH /api/products/{{productId}}/soft-delete
 PATCH /api/products/{{productId}}/restore-delete
 ```
 
-No requiere body.
-
-## Probar validaciones Zod
-
-Envía, por ejemplo, un precio negativo al crear un producto:
+Cuerpo para activar/desactivar:
 
 ```json
-{
-  "name": "Nintendo Switch OLED",
-  "description": "Consola usada en buen estado.",
-  "price": -10,
-  "category": "Videojuegos",
-  "seller": "Pedro Ruiz"
-}
+{ "isActive": false }
 ```
 
-Se espera `400 Bad Request` con `error.code = "VALIDATION_ERROR"` y los detalles del campo inválido.
+Cuerpo para cambiar el estado:
+
+```json
+{ "status": "reserved" }
+```
+
+Estados de Producto: `available`, `reserved`, `sold`, `draft`. Estados de Variante: `available`, `reserved`, `sold`.
+
+## Swagger
+
+Abre `http://localhost:3000/api-docs` para consultar las rutas documentadas.

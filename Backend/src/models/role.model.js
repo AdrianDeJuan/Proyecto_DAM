@@ -10,7 +10,10 @@ const roleSchema = new mongoose.Schema(
             lowercase: true
         }, // Ej: 'buyer', 'seller', 'admin'
         description: { type: String, default: '' },
-        permissions: [{ type: String }] // Ej: ['product:create', 'product:update']
+        permissions: [{ type: String }], // Ej: ['product:create', 'product:update']
+        deletedAt: { type: Date, default: null, },
+        isActive: { type: Boolean, default: true },
+
     },
     { timestamps: true }
 );

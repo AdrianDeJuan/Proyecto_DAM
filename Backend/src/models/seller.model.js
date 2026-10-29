@@ -22,7 +22,9 @@ const sellerSchema = new mongoose.Schema(
             default: 'nuevo'
         },
         totalSales: { type: Number, default: 0 },
-        isVerified: { type: Boolean, default: false }
+        isVerified: { type: Boolean, default: false },
+        deletedAt: { type: Date, default: null, },
+        isActive: { type: Boolean, default: true },
     },
     { timestamps: true }
 );

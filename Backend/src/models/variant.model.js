@@ -21,7 +21,9 @@ const variantSchema = new mongoose.Schema(
             default: 'available'
         },
 
-        extraAttributes: { type: Map, of: String } // Talla, rodado, capacidad, etc.
+        extraAttributes: { type: Map, of: String },
+        deletedAt: { type: Date, default: null, },
+        isActive: { type: Boolean, default: true }, // Talla, rodado, capacidad, etc.
     },
     { timestamps: true }
 );

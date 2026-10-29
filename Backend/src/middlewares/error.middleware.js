@@ -39,7 +39,7 @@ const errorHandler = (err, _req, res, _next) => {
       success: false,
       data: null,
       error: {
-        message: 'Ya existe un producto con ese valor único',
+        message: 'Ya existe un registro con ese valor único',
         code: 'DUPLICATE_VALUE',
         details: [{
           field: duplicateField,

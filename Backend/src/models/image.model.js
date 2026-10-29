@@ -21,7 +21,10 @@ const imageSchema = new mongoose.Schema(
         },
 
         isMain: { type: Boolean, default: false },
-        order: { type: Number, default: 0 }
+        order: { type: Number, default: 0 },
+
+        deletedAt: { type: Date, default: null, },
+        isActive: { type: Boolean, default: true },
     },
     { timestamps: true }
 );
