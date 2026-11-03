@@ -4,7 +4,7 @@ class SellerRepository {
   #populate(query) {
     return query.populate({
       path: 'user',
-      select: 'name email phone role location',
+      select: 'name email phone role location status isActive',
       populate: [
         { path: 'role', select: 'name' },
         { path: 'location', select: 'city street postalCode' }

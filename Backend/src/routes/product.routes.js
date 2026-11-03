@@ -69,6 +69,18 @@ const slugParamsSchema = z.object({ slug: z.string().trim().min(1, 'slug es obli
  *         description: Datos inválidos
  */
 router.get('/', productController.getAll);
+/**
+ * @swagger
+ * /api/products/deleted:
+ *   get:
+ *     tags: [Products]
+ *     summary: Obtener productos eliminados lógicamente (papelera)
+ *     responses:
+ *       200:
+ *         description: Lista de productos eliminados
+ */
+// Endpoint de la papelera: debe ir antes de /:id para que 'deleted' no se interprete como un ID.
+router.get('/deleted', productController.getDeleted);
 router.post('/', validate(createProductSchema), productController.createProduct);
 
 /**

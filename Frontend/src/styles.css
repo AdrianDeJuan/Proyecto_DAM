@@ -56,6 +56,7 @@ textarea { resize: vertical; }
 .status-available { background: #e9f7ee; color: #177245; }
 .status-reserved { background: #fff6dc; color: #8a6200; }
 .status-sold { background: #eee; color: #666; }
+.status-draft { background: #edf0ff; color: #4654a8; }
 .product-content { padding: 22px; min-width: 0; }
 .product-topline { display: flex; justify-content: space-between; align-items: center; gap: 15px; margin-bottom: 4px; }
 .category { color: #666; font-size: .88rem; font-weight: 800; }
@@ -256,3 +257,26 @@ body { background: #f7f9fb; color: var(--admin-ink); }
   .admin-topbar .nav-links a:not(.button) { display: none; }
   .admin-topbar .nav-links .button { display: inline-flex !important; font-size: .75rem; padding: 8px 9px; }
 }
+
+/* --- Skeleton genérico de carga ----------------------------------------- */
+.skeleton-group { display: grid; gap: 14px; width: 100%; }
+.skeleton { position: relative; overflow: hidden; background: #e8edf1; border-radius: 8px; min-height: 14px; }
+.skeleton::after { content: ''; position: absolute; inset: 0; transform: translateX(-100%); background: linear-gradient(90deg, transparent, rgba(255,255,255,.72), transparent); animation: skeleton-shimmer 1.35s infinite; }
+.skeleton-line { height: 16px; }
+.skeleton-card { height: 190px; border-radius: 14px; }
+.skeleton-form { height: 42px; border-radius: 8px; }
+.skeleton-table { height: 48px; border-radius: 8px; }
+.skeleton-group-form { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; }
+.skeleton-group-table { gap: 9px; }
+@keyframes skeleton-shimmer { 100% { transform: translateX(100%); } }
+
+/* Campos que reflejan las relaciones y la primera variante de Product. */
+.product-extra-info { display: flex; flex-wrap: wrap; gap: 9px 18px; margin: 0 0 18px; color: #718292; font-size: .78rem; }
+.product-extra-info strong { color: #344b5c; }
+.form-section-title { grid-column: 1 / -1; margin: 26px 0 0; padding-top: 20px; border-top: 1px solid #e8edf1; color: #243b4b; font-size: 1.05rem; }
+.form-section-description { grid-column: 1 / -1; margin: -12px 0 0; color: #748493; font-size: .86rem; }
+.form-card > label.full-width { display: flex; flex-direction: column; gap: 8px; font-weight: 700; margin-top: 8px; }
+@media (max-width: 700px) { .skeleton-group-form { grid-template-columns: 1fr; } }
+
+.form-grid .checkbox-field { align-items: flex-start; justify-content: center; }
+.form-grid .checkbox-field input[type='checkbox'] { width: 18px; height: 18px; margin: 0; accent-color: #087f78; }

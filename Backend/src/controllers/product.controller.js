@@ -12,6 +12,14 @@ const getAll = async (_req, res, next) => {
   }
 };
 
+const getDeleted = async (_req, res, next) => {
+  try {
+    return res.status(200).json({ success: true, data: await productService.getDeleted(), error: null });
+  } catch (error) {
+    return next(error);
+  }
+};
+
 const getProductById = async (req, res, next) => {
   try {
     return res.status(200).json({ success: true, data: await productService.getById(req.params.id), error: null });
@@ -62,6 +70,7 @@ const restoreDeletedProduct = async (req, res, next) => {
 
 module.exports = {
   getAll,
+  getDeleted,
   getProductById,
   getProductBySlug,
   createProduct,

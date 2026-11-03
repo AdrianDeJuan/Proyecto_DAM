@@ -37,6 +37,10 @@ class ProductService {
     return validateProduct(await productRepository.getById(id));
   }
 
+  async getDeleted() {
+    return productRepository.getDeleted();
+  }
+
   async getBySlug(slug) {
     if (typeof slug !== 'string' || !slug.trim()) {
       throw new AppError('slug es obligatorio', 400, 'VALIDATION_ERROR');

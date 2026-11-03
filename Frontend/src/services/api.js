@@ -4,7 +4,7 @@ async function request(path, options = {}) {
   const response = await fetch(`${API_URL}${path}`, {
     ...options,
     headers: {
-      'Content-Type': 'application/json',
+      ...(options.body ? { 'Content-Type': 'application/json' } : {}),
       ...(options.headers || {})
     }
   });
@@ -13,7 +13,7 @@ async function request(path, options = {}) {
   try {
     body = await response.json();
   } catch {
-    // Respuestas vacías o no JSON.
+    // Permite respuestas vacías o que no sean JSON.
   }
 
   if (!response.ok || body?.success === false) {
@@ -25,84 +25,15 @@ async function request(path, options = {}) {
     throw error;
   }
 
-  return body;
+  return body?.data;
 }
 
-function buildQuery(params = {}) {
-  const searchParams = new URLSearchParams();
-  Object.entries(params).forEach(([key, value]) => {
-    if (value !== undefined && value !== null && value !== '') {
-      searchParams.set(key, String(value));
-    }
-  });
-  const query = searchParams.toString();
-  return query ? `?${query}` : '';
-}
-
-export const productsApi = {
-  list: async (params = {}) => {
-    const body = await request(`/products${buildQuery(params)}`);
-    return {
-      items: body.data || [],
-      pagination: body.pagination || {
-        page: 1,
-        limit: 10,
-        total: 0,
-        totalPages: 0,
-        hasNextPage: false,
-        hasPreviousPage: false
-      }
-    };
-  },
-
-  get: async (id) => {
-    const body = await request(`/products/${encodeURIComponent(id)}`);
-    return body.data;
-  },
-
-  create: async (data) => {
-    const body = await request('/products', {
-      method: 'POST',
-      body: JSON.stringify(data)
-    });
-    return body.data;
-  },
-
-  update: async (id, data) => {
-    const body = await request(`/products/${encodeURIComponent(id)}`, {
-      method: 'PATCH',
-      body: JSON.stringify(data)
-    });
-    return body.data;
-  },
-
-  softDelete: async (id) => {
-    const body = await request(`/products/${encodeURIComponent(id)}/soft-delete`, {
-      method: 'PATCH'
-    });
-    return body.data;
-  },
-
-  setIsActive: async (id, isActive) => {
-    const body = await request(`/products/${encodeURIComponent(id)}/is-active`, {
-      method: 'PATCH',
-      body: JSON.stringify({ isActive })
-    });
-    return body.data;
-  },
-
-  changeStatus: async (id, status) => {
-    const body = await request(`/products/${encodeURIComponent(id)}/change-status`, {
-      method: 'PATCH',
-      body: JSON.stringify({ status })
-    });
-    return body.data;
-  },
-
-  restoreDelete: async (id) => {
-    const body = await request(`/products/${encodeURIComponent(id)}/restore-delete`, {
-      method: 'PATCH'
-    });
-    return body.data;
-  }
-};
+export const apiGet = (path) => request(path);
+export const apiPost = (path, data) => request(path, {
+  method: 'POST',
+  body: JSON.stringify(data)
+});
+export const apiPatch = (path, data) => request(path, {
+  method: 'PATCH',
+  ...(data !== undefined ? { body: JSON.stringify(data) } : {})
+});

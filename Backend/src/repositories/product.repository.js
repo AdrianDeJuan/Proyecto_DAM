@@ -18,6 +18,14 @@ class ProductRepository {
     ).lean();
   }
 
+  async getDeleted() {
+    return this.#populate(
+      Product.find({
+        deletedAt: { $type: 'date' }
+      }).sort({ deletedAt: -1 })
+    ).lean();
+  }
+
   async getById(id) {
     return this.#populate(Product.findOne({ _id: id, deletedAt: null })).lean();
   }
