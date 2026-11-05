@@ -7,6 +7,7 @@ const requireLocation = (value) => { if (!value) throw new AppError('Ubicación 
 
 class LocationService {
   getAll() { return locationRepository.getAll(); }
+  getDeleted() { return locationRepository.getDeleted(); }
   async getById(id) { validateId(id); return requireLocation(await locationRepository.getById(id)); }
   async create(payload) {
     this.#validatePayload(payload, true);

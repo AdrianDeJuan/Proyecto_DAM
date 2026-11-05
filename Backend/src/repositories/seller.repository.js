@@ -16,6 +16,10 @@ class SellerRepository {
     return this.#populate(Seller.find({ deletedAt: null }).sort({ createdAt: -1 })).lean();
   }
 
+  async getDeleted() {
+    return this.#populate(Seller.find({ deletedAt: { $type: 'date' } }).sort({ deletedAt: -1 })).lean();
+  }
+
   async getById(id) {
     return this.#populate(Seller.findOne({ _id: id, deletedAt: null })).lean();
   }

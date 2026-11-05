@@ -18,6 +18,8 @@ const createSchema = z.object({ name: fields.name, slug: fields.slug.optional(),
 const updateSchema = z.object({ name: fields.name.optional(), slug: fields.slug.optional(), description: fields.description.optional(), isActive: fields.isActive.optional() }).refine((data) => Object.keys(data).length > 0, 'Debes enviar al menos un campo para actualizar');
 
 router.get('/', controller.getAll);
+// Papelera: esta ruta debe declararse antes de /:id.
+router.get('/deleted', controller.getDeleted);
 router.get('/slug/:slug', validate(slugParams, 'params'), controller.getBySlug);
 router.post('/', validate(createSchema), controller.create);
 router.patch('/:id/soft-delete', validate(params, 'params'), controller.softDelete);

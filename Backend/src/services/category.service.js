@@ -14,6 +14,7 @@ const requiredCategory = (category) => {
 
 class CategoryService {
   getAll() { return categoryRepository.getAll(); }
+  getDeleted() { return categoryRepository.getDeleted(); }
 
   async getById(id) {
     validateId(id);

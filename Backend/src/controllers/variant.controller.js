@@ -2,6 +2,7 @@ const variantService = require('../services/variant.service');
 
 module.exports = {
   async getAll(req, res, next) { try { return res.status(200).json({ success: true, data: await variantService.getAll(), error: null }); } catch (error) { return next(error); } },
+  async getDeleted(req, res, next) { try { return res.status(200).json({ success: true, data: await variantService.getDeleted(), error: null }); } catch (error) { return next(error); } },
   async getById(req, res, next) { try { return res.status(200).json({ success: true, data: await variantService.getById(req.params.id), error: null }); } catch (error) { return next(error); } },
   async getBySku(req, res, next) { try { return res.status(200).json({ success: true, data: await variantService.getBySku(req.params.sku), error: null }); } catch (error) { return next(error); } },
   async getByProductId(req, res, next) { try { return res.status(200).json({ success: true, data: await variantService.getByProductId(req.params.productId), error: null }); } catch (error) { return next(error); } },

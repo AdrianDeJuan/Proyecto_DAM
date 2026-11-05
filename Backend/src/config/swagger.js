@@ -56,7 +56,7 @@ const schemas = {
   SellerInput: { type: 'object', required: ['user'], properties: { user: { type: 'string' }, displayName: { type: 'string', nullable: true }, bio: { type: 'string' }, trustScore: { type: 'number', minimum: 0, maximum: 100 }, trustLevel: { type: 'string', enum: ['nuevo', 'verificado', 'vendedor_confiable', 'top_vendedor'] }, totalSales: { type: 'integer', minimum: 0 }, isVerified: { type: 'boolean' }, isActive: { type: 'boolean' } } },
   SellerUpdate: { type: 'object', minProperties: 1, properties: { user: { type: 'string' }, displayName: { type: 'string', nullable: true }, bio: { type: 'string' }, trustScore: { type: 'number', minimum: 0, maximum: 100 }, trustLevel: { type: 'string' }, totalSales: { type: 'integer' }, isVerified: { type: 'boolean' }, isActive: { type: 'boolean' } } },
   Variant: { type: 'object', properties: { _id: { type: 'string' }, product: { oneOf: [{ type: 'string' }, { $ref: '#/components/schemas/Product' }] }, sku: { type: 'string' }, model: { type: 'string' }, color: { type: 'string' }, price: { type: 'number', minimum: 0 }, stock: { type: 'integer', minimum: 0 }, status: { type: 'string', enum: ['available', 'reserved', 'sold'] }, extraAttributes: { type: 'object', additionalProperties: { type: 'string' } }, isActive: { type: 'boolean' } } },
-  VariantInput: { type: 'object', required: ['product', 'sku', 'price'], properties: { product: { type: 'string' }, sku: { type: 'string' }, model: { type: 'string' }, color: { type: 'string' }, price: { type: 'number', minimum: 0 }, stock: { type: 'integer', minimum: 0 }, status: { type: 'string', enum: ['available', 'reserved', 'sold'] }, extraAttributes: { type: 'object', additionalProperties: { type: 'string' } }, isActive: { type: 'boolean' } } },
+  VariantInput: { type: 'object', required: ['product', 'price'], properties: { product: { type: 'string' }, sku: { type: 'string', description: 'Opcional. Si se omite, el backend genera un SKU automáticamente.' }, model: { type: 'string' }, color: { type: 'string' }, price: { type: 'number', minimum: 0 }, stock: { type: 'integer', minimum: 0 }, status: { type: 'string', enum: ['available', 'reserved', 'sold'] }, extraAttributes: { type: 'object', additionalProperties: { type: 'string' } }, isActive: { type: 'boolean' } } },
   VariantUpdate: { type: 'object', minProperties: 1, properties: { product: { type: 'string' }, sku: { type: 'string' }, model: { type: 'string' }, color: { type: 'string' }, price: { type: 'number' }, stock: { type: 'integer' }, status: { type: 'string', enum: ['available', 'reserved', 'sold'] }, extraAttributes: { type: 'object', additionalProperties: { type: 'string' } }, isActive: { type: 'boolean' } } },
   Image: { type: 'object', properties: { _id: { type: 'string' }, url: { type: 'string', format: 'uri' }, publicId: { type: 'string', nullable: true }, entityId: { type: 'string' }, entityType: { type: 'string', enum: ['User', 'Seller', 'Variant', 'Product'] }, isMain: { type: 'boolean' }, order: { type: 'integer' }, isActive: { type: 'boolean' } } },
   ImageInput: { type: 'object', required: ['url', 'entityId', 'entityType'], properties: { url: { type: 'string', format: 'uri' }, publicId: { type: 'string', nullable: true }, entityId: { type: 'string' }, entityType: { type: 'string', enum: ['User', 'Seller', 'Variant', 'Product'] }, isMain: { type: 'boolean' }, order: { type: 'integer', minimum: 0 }, isActive: { type: 'boolean' } } },
@@ -102,6 +102,14 @@ for (const [resource, tag, inputSchema, updateSchema, hasActive, hasStatus] of r
       responses: { 201: { description: 'Registro creado' }, 400: { description: 'Datos inválidos' } }
     }
   };
+  if (resource !== 'images') {
+    resourcePaths[`/api/${resource}/deleted`] = {
+      get: {
+        tags: [tag], summary: `Listar ${resource} eliminados lógicamente`,
+        responses: { 200: { description: 'Lista de registros eliminados' } }
+      }
+    };
+  }
   resourcePaths[`/api/${resource}/{id}`] = {
     get: {
       tags: [tag], summary: `Obtener ${singular} por ID`, parameters: [idParameter],

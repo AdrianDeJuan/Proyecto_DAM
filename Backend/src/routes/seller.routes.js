@@ -16,6 +16,8 @@ const createSchema = z.object({ user: fields.user, displayName: fields.displayNa
 const updateSchema = z.object({ user: fields.user.optional(), displayName: fields.displayName.optional(), bio: fields.bio.optional(), trustScore: fields.trustScore.optional(), trustLevel: fields.trustLevel.optional(), totalSales: fields.totalSales.optional(), isVerified: fields.isVerified.optional(), isActive: fields.isActive.optional() }).refine((data) => Object.keys(data).length > 0, 'Debes enviar al menos un campo para actualizar');
 
 router.get('/', controller.getAll);
+// Papelera: esta ruta debe declararse antes de /:id.
+router.get('/deleted', controller.getDeleted);
 router.get('/user/:userId', validate(z.object({ userId: mongoId }), 'params'), controller.getByUserId);
 router.post('/', validate(createSchema), controller.create);
 router.patch('/:id/soft-delete', validate(params, 'params'), controller.softDelete);

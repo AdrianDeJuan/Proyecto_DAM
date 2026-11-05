@@ -9,6 +9,8 @@ async function request(path, options = {}) {
     }
   });
 
+  if (response.status === 204) return null;
+
   let body = null;
   try {
     body = await response.json();
@@ -18,14 +20,22 @@ async function request(path, options = {}) {
 
   if (!response.ok || body?.success === false) {
     const message = body?.error?.message || body?.message || `Error ${response.status}`;
-    const error = new Error(message);
+    const details = Array.isArray(body?.error?.details) ? body.error.details : [];
+    const detailText = details
+      .map((item) => [item.field, item.message || item.value].filter(Boolean).join(': '))
+      .filter(Boolean)
+      .join('; ');
+    const error = new Error(detailText ? `${message}: ${detailText}` : message);
     error.status = response.status;
     error.code = body?.error?.code;
-    error.details = body?.error?.details || [];
+    error.details = details;
+    error.url = `${API_URL}${path}`;
     throw error;
   }
 
-  return body?.data;
+  // El backend actual responde { success, data, error }. Esta alternativa
+  // también admite controladores antiguos que devuelven directamente el array.
+  return body && Object.prototype.hasOwnProperty.call(body, 'data') ? body.data : body;
 }
 
 export const apiGet = (path) => request(path);

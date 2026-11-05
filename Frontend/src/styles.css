@@ -280,3 +280,67 @@ body { background: #f7f9fb; color: var(--admin-ink); }
 
 .form-grid .checkbox-field { align-items: flex-start; justify-content: center; }
 .form-grid .checkbox-field input[type='checkbox'] { width: 18px; height: 18px; margin: 0; accent-color: #087f78; }
+
+/* --- Gestión de entidades del panel ------------------------------------ */
+.admin-nav-menu { position: relative; color: #526578; font-size: .9rem; }
+.admin-nav-menu summary { list-style: none; cursor: pointer; user-select: none; font-weight: 600; }
+.admin-nav-menu summary::-webkit-details-marker { display: none; }
+.admin-nav-menu summary span { margin-left: 3px; color: #82919d; }
+.admin-nav-menu[open] summary { color: var(--admin-teal); }
+.admin-nav-menu-items { position: absolute; top: calc(100% + 12px); right: 0; z-index: 30; display: grid; gap: 3px; min-width: 190px; padding: 7px; background: #fff; border: 1px solid var(--admin-line); border-radius: 11px; box-shadow: 0 12px 28px rgba(23,43,58,.12); }
+.admin-nav-menu-items a { display: block; padding: 9px 11px; border-radius: 7px; color: #526578; text-decoration: none; font-size: .82rem; }
+.admin-nav-menu-items a:hover, .admin-nav-menu-items a.active { background: #edf7f6; color: var(--admin-teal); }
+.entity-header-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 9px; }
+.entity-stats-grid { margin-bottom: 20px; }
+.entity-list-toolbar { display: flex; align-items: center; justify-content: space-between; margin: 22px 0 12px; }
+.entity-list-tabs { display: inline-flex; align-items: center; gap: 5px; padding: 4px; background: #edf2f5; border: 1px solid #e3eaf0; border-radius: 10px; }
+.entity-list-tabs button { border: 0; border-radius: 7px; padding: 8px 12px; background: transparent; color: #647787; font-size: .8rem; font-weight: 700; cursor: pointer; }
+.entity-list-tabs button.active { background: #fff; color: var(--admin-teal); box-shadow: 0 1px 4px rgba(23,43,58,.08); }
+.entity-list-tabs button span { display: inline-flex; align-items: center; justify-content: center; min-width: 20px; margin-left: 4px; padding: 1px 5px; border-radius: 20px; background: #e7edf1; color: #647787; font-size: .68rem; }
+.entity-table-card { width: 100%; }
+.entity-table { min-width: 860px; }
+.entity-table td { max-width: 260px; overflow-wrap: anywhere; }
+.entity-table .admin-actions { flex-wrap: wrap; }
+.entity-editor-section { margin: 20px 0 26px; }
+.entity-form-card { border-radius: 13px; border-color: #e1e8ee; box-shadow: 0 3px 14px rgba(23,43,58,.035); }
+.entity-form-card .form-grid { gap: 17px 20px; }
+.entity-form-card .form-grid label span { color: #354c5d; font-size: .82rem; }
+.entity-form-card textarea { min-height: 82px; }
+.entity-checkbox-field { display: flex; align-items: center; gap: 9px; min-height: 42px; padding-top: 22px; }
+.entity-checkbox-field input { width: 17px; height: 17px; accent-color: var(--admin-teal); }
+.entity-checkbox-field span { font-size: .84rem !important; }
+.entity-form-error { margin-top: 18px; margin-bottom: 0; }
+@media (max-width: 900px) {
+  .admin-topbar .nav-links { gap: 12px; }
+  .admin-nav-menu-items { right: -20px; }
+  .entity-table { min-width: 760px; }
+}
+@media (max-width: 700px) {
+  .admin-nav-menu { display: block; }
+  .admin-nav-menu summary { font-size: .78rem; white-space: nowrap; }
+  .admin-nav-menu-items a:not(.button) { display: block !important; }
+  .entity-header-actions { width: 100%; }
+  .entity-header-actions .button { flex: 1; }
+  .entity-list-tabs { width: 100%; }
+  .entity-list-tabs button { flex: 1; padding-inline: 7px; }
+  .entity-form-card { padding: 19px; }
+  .entity-checkbox-field { padding-top: 0; }
+}
+
+
+/* Cards y formularios independientes de las entidades del panel. */
+.admin-entity-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.admin-entity-card { padding: 20px; display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.admin-entity-card h2 { margin: 0; color: #20394b; font-size: 1.1rem; overflow-wrap: anywhere; }
+.admin-entity-card p { margin: 0; color: #5f7180; font-size: .88rem; }
+.admin-entity-card small { color: #7d8c98; font-size: .76rem; }
+.admin-entity-card-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.admin-entity-card-head .eyebrow { margin: 0 0 5px; font-size: .62rem; }
+.admin-entity-card .card-actions { margin-top: auto; padding-top: 7px; }
+.admin-entity-card .button { padding: 8px 11px; font-size: .76rem; }
+.admin-entity-card-data { display: flex; flex-wrap: wrap; gap: 9px 16px; color: #667989; font-size: .8rem; }
+.admin-entity-card-data strong { color: #183c4e; }
+.entity-tags { display: flex; flex-wrap: wrap; gap: 5px; }
+.entity-tags span { padding: 3px 7px; border-radius: 6px; background: #edf4f6; color: #526a7a; font-size: .68rem; }
+.admin-entity-card .admin-status-select { min-width: 115px; max-width: 150px; }
+@media (max-width: 700px) { .admin-entity-grid { grid-template-columns: 1fr; } }

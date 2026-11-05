@@ -9,12 +9,20 @@ class VariantRepository {
     return this.#populate(Variant.find({ deletedAt: null }).sort({ createdAt: -1 })).lean();
   }
 
+  async getDeleted() {
+    return this.#populate(Variant.find({ deletedAt: { $type: 'date' } }).sort({ deletedAt: -1 })).lean();
+  }
+
   async getById(id) {
     return this.#populate(Variant.findOne({ _id: id, deletedAt: null })).lean();
   }
 
   async getBySku(sku) {
     return this.#populate(Variant.findOne({ sku: sku.trim(), deletedAt: null })).lean();
+  }
+
+  async skuExists(sku) {
+    return Boolean(await Variant.exists({ sku }));
   }
 
   async getByProductId(productId) {

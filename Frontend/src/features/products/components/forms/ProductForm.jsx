@@ -8,7 +8,6 @@ const EMPTY_FORM = {
   location: '',
   status: 'available',
   productIsActive: true,
-  sku: '',
   model: '',
   color: '',
   price: '',
@@ -30,7 +29,6 @@ function toFormValues(product) {
     location: relationId(product?.location),
     status: product?.status || 'available',
     productIsActive: product?.isActive !== false,
-    sku: variant.sku || '',
     model: variant.model || '',
     color: variant.color || '',
     price: variant.price ?? '',
@@ -88,8 +86,6 @@ export default function ProductForm({
     if (!form.category) next.category = 'Selecciona una categoría.';
     if (!form.seller) next.seller = 'Selecciona un vendedor.';
     if (!form.location) next.location = 'Selecciona una ubicación.';
-    if (!form.sku.trim()) next.sku = 'El SKU es obligatorio.';
-    if (form.sku.trim().length > 100) next.sku = 'El SKU no puede superar 100 caracteres.';
     if (form.price === '' || !Number.isFinite(Number(form.price)) || Number(form.price) < 0) next.price = 'Indica un precio válido (0 o superior).';
     if (form.stock === '' || !Number.isInteger(Number(form.stock)) || Number(form.stock) < 0) next.stock = 'El stock debe ser un entero igual o superior a 0.';
 
@@ -123,7 +119,6 @@ export default function ProductForm({
         isActive: form.productIsActive
       },
       variant: {
-        sku: form.sku.trim(),
         model: form.model.trim(),
         color: form.color.trim(),
         price: Number(form.price),
@@ -203,14 +198,15 @@ export default function ProductForm({
       </div>
 
       <h2 className="form-section-title">Primera variante</h2>
-      {/* <p className="form-section-description">El precio, el SKU y el stock pertenecen a la variante, no al producto.</p> */}
-      <div className="form-grid">
-        <label>
-          <span>SKU *</span>
-          <input name="sku" value={form.sku} onChange={change} maxLength={100} placeholder="MAC-AIR-M1-001" />
-          {errors.sku && <small className="field-error">{errors.sku}</small>}
+      <p className="form-section-description">El SKU se genera automáticamente al guardar. El precio y el stock pertenecen a la variante.</p>
+      {initialValues?.variants?.[0]?.sku ? (
+        <label className="full-width">
+          <span>SKU (generado automáticamente)</span>
+          <input value={initialValues.variants[0].sku} readOnly />
+          <small className="hint">Este identificador se asignó al crear la variante y no se modifica desde este formulario.</small>
         </label>
-
+      ) : null}
+      <div className="form-grid">
         <label>
           <span>Precio (€) *</span>
           <input name="price" type="number" min="0" step="0.01" value={form.price} onChange={change} placeholder="650" />

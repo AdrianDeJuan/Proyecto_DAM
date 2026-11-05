@@ -7,6 +7,7 @@ const requireRole = (value) => { if (!value) throw new AppError('Rol no encontra
 
 class RoleService {
   getAll() { return roleRepository.getAll(); }
+  getDeleted() { return roleRepository.getDeleted(); }
   async getById(id) { validateId(id); return requireRole(await roleRepository.getById(id)); }
   async getByName(name) {
     if (typeof name !== 'string' || !name.trim()) throw new AppError('name es obligatorio', 400, 'VALIDATION_ERROR');

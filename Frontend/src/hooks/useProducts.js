@@ -31,8 +31,11 @@ export function useProducts() {
     setError('');
     try {
       const data = await productService.getProductsForAdmin();
-      setProducts(data.products);
-      setDeletedProducts(data.deletedProducts);
+      setProducts(data.products || []);
+      setDeletedProducts(data.deletedProducts || []);
+      if (data.warnings?.length) {
+        setError(`Los productos se han cargado, pero hay servicios auxiliares que no responden: ${data.warnings.join(' | ')}`);
+      }
       return data;
     } catch (err) {
       setError(err.message || 'No se pudo cargar el dashboard de productos.');

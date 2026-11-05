@@ -1,4 +1,5 @@
 const mongoose = require('mongoose');
+const { randomBytes } = require('crypto');
 const Variant = require('../models/variant.model');
 const ProductModel = require('../models/product.model');
 const variantRepository = require('../repositories/variant.repository');
@@ -10,6 +11,7 @@ const requireVariant = (value) => { if (!value) throw new AppError('Variante no 
 
 class VariantService {
   getAll() { return variantRepository.getAll(); }
+  getDeleted() { return variantRepository.getDeleted(); }
   async getById(id) { validateId(id); return requireVariant(await variantRepository.getById(id)); }
   async getBySku(sku) {
     if (typeof sku !== 'string' || !sku.trim()) throw new AppError('sku es obligatorio', 400, 'VALIDATION_ERROR');
@@ -21,7 +23,12 @@ class VariantService {
     if (!product) throw new AppError('Producto no encontrado', 404, 'NOT_FOUND');
     return variantRepository.getByProductId(productId);
   }
-  async create(payload) { this.#validatePayload(payload, true); await this.#checkProduct(payload.product); return variantRepository.create(payload); }
+  async create(payload) {
+    this.#validatePayload(payload, true);
+    const product = await this.#checkProduct(payload.product);
+    const sku = payload.sku?.trim() || await this.#generateSku(product);
+    return variantRepository.create({ ...payload, sku });
+  }
   async update(id, payload) { validateId(id); this.#validatePayload(payload, false); if (payload.product !== undefined) await this.#checkProduct(payload.product); return requireVariant(await variantRepository.updateById(id, payload)); }
   async softDelete(id) { validateId(id); return requireVariant(await variantRepository.softDeleteById(id)); }
   async restoreDelete(id) { validateId(id); return requireVariant(await variantRepository.restoreDeleteById(id)); }
@@ -33,7 +40,7 @@ class VariantService {
     const allowed = ['product', 'sku', 'model', 'color', 'price', 'stock', 'status', 'extraAttributes', 'isActive'];
     const unknown = Object.keys(payload).filter((key) => !allowed.includes(key));
     if (unknown.length) throw new AppError(`Campos no permitidos: ${unknown.join(', ')}`, 400, 'VALIDATION_ERROR');
-    if (required && (payload.product === undefined || typeof payload.sku !== 'string' || !payload.sku.trim() || payload.price === undefined)) throw new AppError('product, sku y price son obligatorios', 400, 'VALIDATION_ERROR');
+    if (required && (payload.product === undefined || payload.price === undefined)) throw new AppError('product y price son obligatorios', 400, 'VALIDATION_ERROR');
     if (payload.product !== undefined && !mongoose.isObjectIdOrHexString(payload.product)) throw new AppError('product debe ser un MongoId válido', 400, 'INVALID_ID');
     if (payload.sku !== undefined && (typeof payload.sku !== 'string' || !payload.sku.trim())) throw new AppError('sku debe ser texto no vacío', 400, 'VALIDATION_ERROR');
     for (const field of ['model', 'color']) if (payload[field] !== undefined && typeof payload[field] !== 'string') throw new AppError(`${field} debe ser texto`, 400, 'VALIDATION_ERROR');
@@ -44,9 +51,29 @@ class VariantService {
     if (payload.isActive !== undefined && typeof payload.isActive !== 'boolean') throw new AppError('isActive debe ser booleano', 400, 'VALIDATION_ERROR');
   }
 
+  async #generateSku(product) {
+    const prefix = String(product.slug || product.name || 'PRODUCT')
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .toUpperCase()
+      .replace(/[^A-Z0-9]+/g, '-')
+      .replace(/^-|-$/g, '')
+      .slice(0, 20) || 'PRODUCT';
+
+    // El sufijo aleatorio evita que dos variantes del mismo producto compartan SKU.
+    // La comprobación previa añade una protección adicional; MongoDB mantiene el índice unique.
+    for (let attempt = 0; attempt < 5; attempt += 1) {
+      const sku = `${prefix}-${randomBytes(6).toString('hex').toUpperCase()}`;
+      if (!(await variantRepository.skuExists(sku))) return sku;
+    }
+
+    throw new AppError('No se pudo generar un SKU único. Inténtalo de nuevo.', 500, 'SKU_GENERATION_ERROR');
+  }
+
   async #checkProduct(id) {
     const product = await Product.findOne({ _id: id, deletedAt: null, isActive: true });
     if (!product) throw new AppError('El producto no existe o está inactivo', 404, 'NOT_FOUND');
+    return product;
   }
 }
 module.exports = new VariantService();

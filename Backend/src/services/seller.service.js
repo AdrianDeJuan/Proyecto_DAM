@@ -10,6 +10,7 @@ const requireSeller = (value) => { if (!value) throw new AppError('Vendedor no e
 
 class SellerService {
   getAll() { return sellerRepository.getAll(); }
+  getDeleted() { return sellerRepository.getDeleted(); }
   async getById(id) { validateId(id); return requireSeller(await sellerRepository.getById(id)); }
   async getByUserId(userId) {
     if (!mongoose.isObjectIdOrHexString(userId)) throw new AppError('ID de usuario inválido', 400, 'INVALID_ID');

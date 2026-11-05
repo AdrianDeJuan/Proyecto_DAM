@@ -38,8 +38,11 @@ export default function New() {
         <div>
           <p className="eyebrow">NUEVO PRODUCTO</p>
           <h1>Crear producto</h1>
-          <p className="muted">Se crearán el producto, su primera variante y las imágenes asociadas.</p>
+          <p className="muted">Se crearán el producto, su primera variante y las imágenes asociadas. Categorías, vendedores y ubicaciones se cargan desde la base de datos.</p>
         </div>
+        <button className="button button-secondary" type="button" onClick={() => loadFormOptions().catch(() => {})} disabled={optionsLoading}>
+          {optionsLoading ? 'Actualizando…' : 'Actualizar listas'}
+        </button>
       </div>
 
       {(formError || error) && <div className="alert error" role="alert">{formError || error}</div>}

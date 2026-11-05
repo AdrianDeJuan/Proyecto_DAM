@@ -10,6 +10,7 @@ const requireUser = (value) => { if (!value) throw new AppError('Usuario no enco
 
 class UserService {
   getAll() { return userRepository.getAll(); }
+  getDeleted() { return userRepository.getDeleted(); }
   async getById(id) { validateId(id); return requireUser(await userRepository.getById(id)); }
   async getByEmail(email) {
     if (typeof email !== 'string' || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) throw new AppError('email no es válido', 400, 'VALIDATION_ERROR');

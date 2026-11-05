@@ -5,6 +5,10 @@ class LocationRepository {
     return Location.find({ deletedAt: null }).sort({ city: 1, street: 1 }).lean();
   }
 
+  async getDeleted() {
+    return Location.find({ deletedAt: { $type: 'date' } }).sort({ deletedAt: -1 }).lean();
+  }
+
   async getById(id) {
     return Location.findOne({ _id: id, deletedAt: null }).lean();
   }

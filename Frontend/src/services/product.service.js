@@ -45,12 +45,14 @@ async function getProductRelations(productId) {
 }
 
 async function getCatalogueData(productsPromise) {
-  const [products, variants, images] = await Promise.all([
-    productsPromise,
+  const products = await productsPromise;
+  const [variantsResult, imagesResult] = await Promise.allSettled([
     apiGet(variantPath),
     apiGet(`${imagePath}?entityType=Product`)
   ]);
-  return attachRelations(products || [], variants || [], images || []);
+  const variants = variantsResult.status === 'fulfilled' && Array.isArray(variantsResult.value) ? variantsResult.value : [];
+  const images = imagesResult.status === 'fulfilled' && Array.isArray(imagesResult.value) ? imagesResult.value : [];
+  return attachRelations(Array.isArray(products) ? products : [], variants, images);
 }
 
 export async function getAllProducts() {
@@ -62,15 +64,32 @@ export async function getDeletedProducts() {
 }
 
 export async function getProductsForAdmin() {
-  const [products, deletedProducts, variants, images] = await Promise.all([
-    apiGet(productPath),
+  // La lista principal es independiente de papelera, variantes e imágenes.
+  // Un endpoint auxiliar no debe impedir mostrar los productos existentes.
+  const products = await apiGet(productPath);
+  const [deletedResult, variantsResult, imagesResult] = await Promise.allSettled([
     apiGet(`${productPath}/deleted`),
     apiGet(variantPath),
     apiGet(`${imagePath}?entityType=Product`)
   ]);
+  const deletedProducts = deletedResult.status === 'fulfilled' && Array.isArray(deletedResult.value)
+    ? deletedResult.value
+    : [];
+  const variants = variantsResult.status === 'fulfilled' && Array.isArray(variantsResult.value)
+    ? variantsResult.value
+    : [];
+  const images = imagesResult.status === 'fulfilled' && Array.isArray(imagesResult.value)
+    ? imagesResult.value
+    : [];
+  const warnings = [deletedResult, variantsResult, imagesResult]
+    .filter((result) => result.status === 'rejected')
+    .map((result) => result.reason?.message)
+    .filter(Boolean);
+
   return {
-    products: attachRelations(products || [], variants || [], images || []),
-    deletedProducts: attachRelations(deletedProducts || [], variants || [], images || [])
+    products: attachRelations(Array.isArray(products) ? products : [], variants, images),
+    deletedProducts: attachRelations(deletedProducts, variants, images),
+    warnings
   };
 }
 
@@ -111,11 +130,13 @@ export async function createProductBundle({ product: productData, variant: varia
   const { isActive = true, ...productPayload } = productData;
   let product = await apiPost(productPath, productPayload);
   let variant = null;
+  const variantPayload = { ...variantData };
+  delete variantPayload.sku;
   const createdImages = [];
 
   try {
     variant = await apiPost(variantPath, {
-      ...variantData,
+      ...variantPayload,
       product: product._id,
       status: productData.status === 'draft' ? 'available' : (productData.status || 'available')
     });
@@ -165,10 +186,11 @@ export async function updateProductBundle(id, { product: productData, variant: v
     ? await apiPatch(`${productPath}/${encodeURIComponent(id)}`, productChanges)
     : current;
   const currentVariant = current.variants?.[0];
-  const variantPayload = {
-    ...variantData,
-    status: productData.status === 'draft' ? 'available' : (productData.status || current.status || 'available')
-  };
+  const variantPayload = { ...variantData };
+  delete variantPayload.sku;
+  variantPayload.status = productData.status === 'draft'
+    ? 'available'
+    : (productData.status || current.status || 'available');
 
   let updatedVariant;
   if (currentVariant?._id) {

@@ -5,6 +5,10 @@ class CategoryRepository {
     return Category.find({ deletedAt: null }).sort({ name: 1 }).lean();
   }
 
+  async getDeleted() {
+    return Category.find({ deletedAt: { $type: 'date' } }).sort({ deletedAt: -1 }).lean();
+  }
+
   async getById(id) {
     return Category.findOne({ _id: id, deletedAt: null }).lean();
   }

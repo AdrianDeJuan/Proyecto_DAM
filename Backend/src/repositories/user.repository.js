@@ -3,12 +3,16 @@ const User = require('../models/user.model');
 class UserRepository {
   #populate(query) {
     return query
-      .populate('role', 'name description permissions')
+      .populate('role', 'name description permissions isActive deletedAt')
       .populate('location', 'city street postalCode');
   }
 
   async getAll() {
     return this.#populate(User.find({ deletedAt: null }).sort({ createdAt: -1 })).lean();
+  }
+
+  async getDeleted() {
+    return this.#populate(User.find({ deletedAt: { $type: 'date' } }).sort({ deletedAt: -1 })).lean();
   }
 
   async getById(id) {

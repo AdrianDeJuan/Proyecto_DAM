@@ -5,6 +5,10 @@ class RoleRepository {
     return Role.find({ deletedAt: null }).sort({ name: 1 }).lean();
   }
 
+  async getDeleted() {
+    return Role.find({ deletedAt: { $type: 'date' } }).sort({ deletedAt: -1 }).lean();
+  }
+
   async getById(id) {
     return Role.findOne({ _id: id, deletedAt: null }).lean();
   }
