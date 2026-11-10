@@ -16,11 +16,17 @@ class UserRepository {
   }
 
   async getById(id) {
-    return this.#populate(User.findOne({ _id: id, deletedAt: null })).lean();
+    return this.#populate(User.findOne({
+      _id: id,
+      deletedAt: null
+    })).lean();
   }
 
   async getByEmail(email) {
-    return this.#populate(User.findOne({ email: email.trim().toLowerCase(), deletedAt: null })).lean();
+    return this.#populate(User.findOne({
+      email: email.trim().toLowerCase(),
+      deletedAt: null
+    })).lean();
   }
 
   async create(data) {
@@ -30,25 +36,54 @@ class UserRepository {
 
   async updateById(id, data) {
     return this.#populate(User.findOneAndUpdate(
-      { _id: id, deletedAt: null }, { $set: data }, { new: true, runValidators: true }
+      {
+        _id: id,
+        deletedAt: null
+      },
+      { $set: data },
+      {
+        new: true,
+        runValidators: true
+      }
     )).lean();
   }
 
   async softDeleteById(id) {
     return this.#populate(User.findOneAndUpdate(
-      { _id: id, deletedAt: null }, { $set: { deletedAt: new Date() } }, { new: true }
+      {
+        _id: id,
+        deletedAt: null
+      },
+      { $set: { deletedAt: new Date() } },
+      { new: true }
     )).lean();
   }
 
   async restoreDeleteById(id) {
     return this.#populate(User.findOneAndUpdate(
-      { _id: id, deletedAt: { $type: 'date' } }, { $set: { deletedAt: null } }, { new: true, runValidators: true }
+      {
+        _id: id,
+        deletedAt: { $type: 'date' }
+      },
+      { $set: { deletedAt: null } },
+      {
+        new: true,
+        runValidators: true
+      }
     )).lean();
   }
 
   async updateIsActiveById(id, isActive) {
     return this.#populate(User.findOneAndUpdate(
-      { _id: id, deletedAt: null }, { $set: { isActive } }, { new: true, runValidators: true }
+      {
+        _id: id,
+        deletedAt: null
+      },
+      { $set: { isActive } },
+      {
+        new: true,
+        runValidators: true
+      }
     )).lean();
   }
 }

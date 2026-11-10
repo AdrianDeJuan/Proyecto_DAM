@@ -1,108 +1,167 @@
 import { apiGet, apiPatch, apiPost } from './api';
+import {
+  createVariant,
+  getAllVariants,
+  getVariantBySku,
+  getVariantsByProduct,
+  softDeleteVariant,
+  updateVariant
+} from './variant.service';
 
-const productPath = '/products';
-const variantPath = '/variants';
+const basePath = '/products';
 const imagePath = '/images';
+const entityType = 'Product';
 
-const idOf = (value) => (typeof value === 'object' && value !== null ? value._id : value);
-const imageUrl = (image) => (typeof image === 'string' ? image : image?.url);
+const idOf = (value) => (
+  typeof value === 'object' && value !== null ? value._id : value
+);
 
-function attachRelations(products, variants, images) {
+function imageUrl(image) {
+  return typeof image === 'string' ? image : image?.url;
+}
+
+function attachProductRelations(products, variants) {
   const variantsByProduct = new Map();
-  const imagesByProduct = new Map();
 
-  variants.forEach((variant) => {
+  (variants || []).forEach((variant) => {
     const productId = idOf(variant.product);
+
     if (!productId) return;
-    const current = variantsByProduct.get(String(productId)) || [];
-    current.push(variant);
-    variantsByProduct.set(String(productId), current);
+
+    const currentVariants = variantsByProduct.get(String(productId)) || [];
+
+    currentVariants.push(variant);
+    variantsByProduct.set(String(productId), currentVariants);
   });
 
-  images.forEach((image) => {
-    if (image.entityType !== 'Product' || !image.entityId) return;
-    const current = imagesByProduct.get(String(image.entityId)) || [];
-    current.push(image);
-    imagesByProduct.set(String(image.entityId), current);
-  });
-
-  return products.map((product) => ({
+  return (products || []).map((product) => ({
     ...product,
-    variants: variantsByProduct.get(String(product._id)) || [],
-    images: (imagesByProduct.get(String(product._id)) || []).sort((a, b) => {
-      if (a.isMain !== b.isMain) return Number(b.isMain) - Number(a.isMain);
-      return (a.order || 0) - (b.order || 0);
-    })
+    variants: variantsByProduct.get(String(product._id)) || []
   }));
 }
 
+// La lectura de imágenes la realiza el backend y devuelve product.images.
+// Este método solo crea, ordena y elimina lógicamente las imágenes enviadas por el formulario.
+async function saveProductImages(productId, imageUrls, currentImages = []) {
+  const urls = [...new Set((imageUrls || []).map((url) => url.trim()).filter(Boolean))];
+  const existingByUrl = new Map(currentImages.map((image) => [imageUrl(image), image]));
+  const createdImages = [];
+
+  try {
+    for (const [index, url] of urls.entries()) {
+      const imageData = {
+        isMain: index === 0,
+        order: index
+      };
+      const existingImage = existingByUrl.get(url);
+
+      if (existingImage) {
+        await apiPatch(`${imagePath}/${existingImage._id}`, imageData);
+        existingByUrl.delete(url);
+        continue;
+      }
+
+      const createdImage = await apiPost(imagePath, {
+        url,
+        entityId: productId,
+        entityType,
+        ...imageData
+      });
+
+      createdImages.push(createdImage);
+    }
+  } catch (error) {
+    await Promise.allSettled(
+      createdImages.map((image) => apiPatch(`${imagePath}/${image._id}/soft-delete`))
+    );
+    throw error;
+  }
+
+  await Promise.all(
+    [...existingByUrl.values()].map((image) => (
+      apiPatch(`${imagePath}/${image._id}/soft-delete`)
+    ))
+  );
+}
+
 async function getProductRelations(productId) {
-  const [variants, images] = await Promise.all([
-    apiGet(`${variantPath}/product/${encodeURIComponent(productId)}`),
-    apiGet(`${imagePath}?entityId=${encodeURIComponent(productId)}&entityType=Product`)
-  ]);
-  return { variants: variants || [], images: images || [] };
+  const variants = await getVariantsByProduct(productId);
+
+  return {
+    variants: variants || []
+  };
 }
 
 async function getCatalogueData(productsPromise) {
   const products = await productsPromise;
-  const [variantsResult, imagesResult] = await Promise.allSettled([
-    apiGet(variantPath),
-    apiGet(`${imagePath}?entityType=Product`)
+  const variantsResult = await Promise.allSettled([
+    getAllVariants()
   ]);
-  const variants = variantsResult.status === 'fulfilled' && Array.isArray(variantsResult.value) ? variantsResult.value : [];
-  const images = imagesResult.status === 'fulfilled' && Array.isArray(imagesResult.value) ? imagesResult.value : [];
-  return attachRelations(Array.isArray(products) ? products : [], variants, images);
+
+  const variants = variantsResult[0].status === 'fulfilled' && Array.isArray(variantsResult[0].value)
+    ? variantsResult[0].value
+    : [];
+
+  return attachProductRelations(
+    Array.isArray(products) ? products : [],
+    variants
+  );
 }
 
 export async function getAllProducts() {
-  return getCatalogueData(apiGet(productPath));
+  return getCatalogueData(apiGet(basePath));
 }
 
 export async function getDeletedProducts() {
-  return getCatalogueData(apiGet(`${productPath}/deleted`));
+  return getCatalogueData(apiGet(`${basePath}/deleted`));
 }
 
 export async function getProductsForAdmin() {
-  // La lista principal es independiente de papelera, variantes e imágenes.
-  // Un endpoint auxiliar no debe impedir mostrar los productos existentes.
-  const products = await apiGet(productPath);
-  const [deletedResult, variantsResult, imagesResult] = await Promise.allSettled([
-    apiGet(`${productPath}/deleted`),
-    apiGet(variantPath),
-    apiGet(`${imagePath}?entityType=Product`)
+  const products = await apiGet(basePath);
+  const [deletedResult, variantsResult] = await Promise.allSettled([
+    apiGet(`${basePath}/deleted`),
+    getAllVariants()
   ]);
+
   const deletedProducts = deletedResult.status === 'fulfilled' && Array.isArray(deletedResult.value)
     ? deletedResult.value
     : [];
   const variants = variantsResult.status === 'fulfilled' && Array.isArray(variantsResult.value)
     ? variantsResult.value
     : [];
-  const images = imagesResult.status === 'fulfilled' && Array.isArray(imagesResult.value)
-    ? imagesResult.value
-    : [];
-  const warnings = [deletedResult, variantsResult, imagesResult]
+  const warnings = [deletedResult, variantsResult]
     .filter((result) => result.status === 'rejected')
     .map((result) => result.reason?.message)
     .filter(Boolean);
 
   return {
-    products: attachRelations(Array.isArray(products) ? products : [], variants, images),
-    deletedProducts: attachRelations(deletedProducts, variants, images),
+    products: attachProductRelations(
+      Array.isArray(products) ? products : [],
+      variants
+    ),
+    deletedProducts: attachProductRelations(deletedProducts, variants),
     warnings
   };
 }
 
 export async function getProductById(id) {
-  const product = await apiGet(`${productPath}/${encodeURIComponent(id)}`);
-  const { variants, images } = await getProductRelations(id);
-  return attachRelations([product], variants, images)[0];
+  const product = await apiGet(`${basePath}/${encodeURIComponent(id)}`);
+  const { variants } = await getProductRelations(id);
+
+  return {
+    ...product,
+    variants
+  };
 }
 
 export async function getProductBySlug(slug) {
-  const product = await apiGet(`${productPath}/slug/${encodeURIComponent(slug)}`);
-  const { variants, images } = await getProductRelations(product._id);
-  return attachRelations([product], variants, images)[0];
+  const product = await apiGet(`${basePath}/slug/${encodeURIComponent(slug)}`);
+  const { variants } = await getProductRelations(product._id);
+
+  return {
+    ...product,
+    variants
+  };
 }
 
 export async function getFormOptions() {
@@ -113,160 +172,170 @@ export async function getFormOptions() {
   ]);
 
   return {
-    categories: (categories || []).filter((item) => item.isActive !== false && !item.deletedAt),
-    sellers: (sellers || []).filter((item) => (
-      item.isActive !== false && !item.deletedAt && item.user?.isActive !== false && item.user?.status === 'active'
+    categories: (categories || []).filter((item) => (
+      item.isActive !== false && !item.deletedAt
     )),
-    locations: (locations || []).filter((item) => item.isActive !== false && !item.deletedAt)
+    sellers: (sellers || []).filter((item) => (
+      item.isActive !== false &&
+      !item.deletedAt &&
+      item.user?.isActive !== false &&
+      item.user?.status === 'active'
+    )),
+    locations: (locations || []).filter((item) => (
+      item.isActive !== false && !item.deletedAt
+    ))
   };
 }
 
 export async function createProduct(data) {
-  const product = await apiPost(productPath, data);
-  return product;
+  return apiPost(basePath, data);
 }
 
-export async function createProductBundle({ product: productData, variant: variantData, imageUrls = [] }) {
-  const { isActive = true, ...productPayload } = productData;
-  let product = await apiPost(productPath, productPayload);
+export async function createProductBundle({
+  product: productData,
+  variant: variantData,
+  productImageUrls = [],
+  variantImageUrls = [],
+  imageUrls = []
+}) {
+  const {
+    isActive = true,
+    ...productPayload
+  } = productData;
+  let product = await apiPost(basePath, productPayload);
   let variant = null;
-  const variantPayload = { ...variantData };
-  delete variantPayload.sku;
-  const createdImages = [];
 
   try {
-    variant = await apiPost(variantPath, {
-      ...variantPayload,
+    variant = await createVariant({
+      ...variantData,
       product: product._id,
-      status: productData.status === 'draft' ? 'available' : (productData.status || 'available')
+      status: productData.status === 'draft'
+        ? 'available'
+        : (productData.status || 'available'),
+      imageUrls: variantImageUrls
     });
 
-    for (const [index, url] of imageUrls.entries()) {
-      const image = await apiPost(imagePath, {
-        url,
-        entityId: product._id,
-        entityType: 'Product',
-        isMain: index === 0,
-        order: index
-      });
-      createdImages.push(image);
-    }
+    await saveProductImages(
+      product._id,
+      productImageUrls.length ? productImageUrls : imageUrls
+    );
 
-    // El producto se activa/desactiva después de crear la variante: el backend
-    // exige que el producto esté activo cuando se crea una variante.
+    // El producto se activa/desactiva después de crear la variante:
+    // el backend exige que el producto esté activo al crear una variante.
     if (!isActive) {
-      const activeProduct = await apiPatch(`${productPath}/${product._id}/is-active`, { isActive: false });
-      product = { ...product, ...activeProduct };
+      const activeProduct = await apiPatch(
+        `${basePath}/${product._id}/is-active`,
+        { isActive: false }
+      );
+      product = {
+        ...product,
+        ...activeProduct
+      };
     }
   } catch (error) {
-    // Compensación sencilla: si falla una parte, marcamos como eliminados
-    // los documentos creados en esta operación para no dejarlos en el catálogo.
-    await Promise.allSettled(createdImages.map((image) => apiPatch(`${imagePath}/${image._id}/soft-delete`)));
-    if (variant?._id) await Promise.allSettled([apiPatch(`${variantPath}/${variant._id}/soft-delete`)]);
-    await Promise.allSettled([apiPatch(`${productPath}/${product._id}/soft-delete`)]);
+    if (variant?._id) {
+      await Promise.allSettled([softDeleteVariant(variant._id)]);
+    }
+
+    await Promise.allSettled([
+      apiPatch(`${basePath}/${product._id}/soft-delete`)
+    ]);
     throw error;
   }
 
-  return {
-    ...product,
-    variants: variant ? [variant] : [],
-    images: createdImages
-  };
+  return getProductById(product._id);
 }
 
-export async function updateProductBundle(id, { product: productData, variant: variantData, imageUrls = [] }) {
+export async function updateProductBundle(id, {
+  product: productData,
+  variant: variantData,
+  productImageUrls,
+  variantImageUrls,
+  imageUrls
+}) {
   const current = await getProductById(id);
-  const { isActive: nextProductActive, ...productChanges } = productData;
+  const {
+    isActive: nextProductActive,
+    ...productChanges
+  } = productData;
+
   for (const relation of ['category', 'seller', 'location']) {
-    if (String(idOf(current[relation])) === String(idOf(productChanges[relation]))) {
+    if (
+      String(idOf(current[relation])) ===
+      String(idOf(productChanges[relation]))
+    ) {
       delete productChanges[relation];
     }
   }
-  const updatedProduct = Object.keys(productChanges).length
-    ? await apiPatch(`${productPath}/${encodeURIComponent(id)}`, productChanges)
-    : current;
+
+  if (Object.keys(productChanges).length) {
+    await apiPatch(`${basePath}/${encodeURIComponent(id)}`, productChanges);
+  }
+
   const currentVariant = current.variants?.[0];
-  const variantPayload = { ...variantData };
+  const nextVariantImages = variantImageUrls ?? (
+    currentVariant?.images || []
+  ).map(imageUrl).filter(Boolean);
+  const nextProductImages = productImageUrls ?? imageUrls ?? (
+    current.images || []
+  ).map(imageUrl).filter(Boolean);
+  const variantPayload = {
+    ...variantData,
+    imageUrls: nextVariantImages,
+    status: productData.status === 'draft'
+      ? 'available'
+      : (productData.status || current.status || 'available')
+  };
+
   delete variantPayload.sku;
-  variantPayload.status = productData.status === 'draft'
-    ? 'available'
-    : (productData.status || current.status || 'available');
 
-  let updatedVariant;
   if (currentVariant?._id) {
-    updatedVariant = await apiPatch(`${variantPath}/${currentVariant._id}`, variantPayload);
+    await updateVariant(currentVariant._id, variantPayload);
   } else {
-    updatedVariant = await apiPost(variantPath, { ...variantPayload, product: id });
+    await createVariant({
+      ...variantPayload,
+      product: id
+    });
   }
 
-  const currentImages = current.images || [];
-  const currentByUrl = new Map(currentImages.map((image) => [imageUrl(image), image]));
-  const wantedUrls = new Set(imageUrls);
-  const createdImages = [];
+  await saveProductImages(id, nextProductImages, current.images || []);
 
-  try {
-    for (const [index, url] of imageUrls.entries()) {
-      const existing = currentByUrl.get(url);
-      const imageData = { isMain: index === 0, order: index };
-      if (existing) {
-        if (existing.isMain !== imageData.isMain || existing.order !== imageData.order) {
-          await apiPatch(`${imagePath}/${existing._id}`, imageData);
-        }
-        continue;
-      }
-
-      const image = await apiPost(imagePath, {
-        url,
-        entityId: id,
-        entityType: 'Product',
-        ...imageData
-      });
-      createdImages.push(image);
-    }
-  } catch (error) {
-    await Promise.allSettled(createdImages.map((image) => apiPatch(`${imagePath}/${image._id}/soft-delete`)));
-    throw error;
+  if (
+    typeof nextProductActive === 'boolean' &&
+    nextProductActive !== current.isActive
+  ) {
+    await apiPatch(`${basePath}/${id}/is-active`, {
+      isActive: nextProductActive
+    });
   }
 
-  const removedImages = currentImages.filter((image) => !wantedUrls.has(imageUrl(image)));
-  await Promise.all(removedImages.map((image) => apiPatch(`${imagePath}/${image._id}/soft-delete`)));
-
-  if (typeof nextProductActive === 'boolean' && nextProductActive !== current.isActive) {
-    await apiPatch(`${productPath}/${id}/is-active`, { isActive: nextProductActive });
-  }
-
-  return getProductById(id).catch(() => ({
-    ...updatedProduct,
-    variants: [updatedVariant],
-    images: [...currentImages.filter((image) => wantedUrls.has(imageUrl(image))), ...createdImages]
-  }));
+  return getProductById(id);
 }
 
 export async function updateProduct(id, data) {
-  return apiPatch(`${productPath}/${encodeURIComponent(id)}`, data);
+  return apiPatch(`${basePath}/${encodeURIComponent(id)}`, data);
 }
 
-export async function softDeleteProduct(id) {
-  return apiPatch(`${productPath}/${encodeURIComponent(id)}/soft-delete`);
-}
+export const softDeleteProduct = (id) => (
+  apiPatch(`${basePath}/${encodeURIComponent(id)}/soft-delete`)
+);
 
-export async function restoreDeletedProduct(id) {
-  return apiPatch(`${productPath}/${encodeURIComponent(id)}/restore-delete`);
-}
+export const restoreDeletedProduct = (id) => (
+  apiPatch(`${basePath}/${encodeURIComponent(id)}/restore-delete`)
+);
 
-export async function updateProductIsActive(id, isActive) {
-  return apiPatch(`${productPath}/${encodeURIComponent(id)}/is-active`, { isActive });
-}
+export const updateProductIsActive = (id, isActive) => (
+  apiPatch(`${basePath}/${encodeURIComponent(id)}/is-active`, { isActive })
+);
 
-export async function changeProductStatus(id, status) {
-  return apiPatch(`${productPath}/${encodeURIComponent(id)}/change-status`, { status });
-}
+export const changeProductStatus = (id, status) => (
+  apiPatch(`${basePath}/${encodeURIComponent(id)}/change-status`, { status })
+);
 
-export async function getVariantBySku(sku) {
-  return apiGet(`${variantPath}/sku/${encodeURIComponent(sku)}`);
-}
+export { getVariantBySku };
 
 export async function getImageUrlsForProduct(id) {
-  const images = await apiGet(`${imagePath}?entityId=${encodeURIComponent(id)}&entityType=Product`);
-  return (images || []).map(imageUrl).filter(Boolean);
+  const product = await getProductById(id);
+
+  return (product.images || []).map(imageUrl).filter(Boolean);
 }

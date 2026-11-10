@@ -8,7 +8,8 @@ export const getUserById = (id) => apiGet(`${basePath}/${encodeURIComponent(id)}
 export const getUserByEmail = (email) => apiGet(`${basePath}/email/${encodeURIComponent(email)}`);
 
 export async function getUserFormOptions() {
-  const [roles, locations] = await Promise.all([apiGet('/roles'), apiGet('/locations')]);
+  const [roles, locations] = await Promise.all([apiGet('/roles'),
+  apiGet('/locations')]);
   return {
     roles: (roles || []).filter((item) => item.isActive !== false && !item.deletedAt),
     locations: (locations || []).filter((item) => item.isActive !== false && !item.deletedAt)

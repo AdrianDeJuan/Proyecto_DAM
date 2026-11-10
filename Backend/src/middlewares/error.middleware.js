@@ -1,8 +1,13 @@
 const { ZodError } = require('zod');
 const AppError = require('../utils/app-error');
 
-const errorHandler = (err, _req, res, _next) => {
-  if (err instanceof ZodError) {
+const errorHandler = (err,
+  _req,
+  res,
+  _next) => {
+  if (
+    err instanceof ZodError
+  ) {
     return res.status(400).json({
       success: false,
       data: null,
@@ -17,7 +22,10 @@ const errorHandler = (err, _req, res, _next) => {
     });
   }
 
-  if (err && err.name === 'ValidationError') {
+  if (
+    err &&
+    err.name === 'ValidationError'
+  ) {
     return res.status(400).json({
       success: false,
       data: null,
@@ -32,7 +40,10 @@ const errorHandler = (err, _req, res, _next) => {
     });
   }
 
-  if (err && err.code === 11000) {
+  if (
+    err &&
+    err.code === 11000
+  ) {
     const duplicateField = err.keyValue ? Object.keys(err.keyValue)[0] : 'unknown';
 
     return res.status(409).json({
@@ -49,19 +60,29 @@ const errorHandler = (err, _req, res, _next) => {
     });
   }
 
-  if (err && err.name === 'CastError') {
+  if (
+    err &&
+    err.name === 'CastError'
+  ) {
     return res.status(400).json({
       success: false,
       data: null,
       error: {
         message: 'Valor de identificador inválido',
         code: 'INVALID_ID',
-        details: [{ field: err.path, message: err.message }]
+        details: [{
+          field: err.path,
+          message: err.message
+        }]
       }
     });
   }
 
-  if (err instanceof SyntaxError && err.status === 400 && Object.prototype.hasOwnProperty.call(err, 'body')) {
+  if (
+    err instanceof SyntaxError &&
+    err.status === 400 &&
+    Object.prototype.hasOwnProperty.call(err, 'body')
+  ) {
     return res.status(400).json({
       success: false,
       data: null,
@@ -73,7 +94,11 @@ const errorHandler = (err, _req, res, _next) => {
     });
   }
 
-  if (err instanceof AppError || (err && Number.isInteger(err.statusCode))) {
+  if (
+    err instanceof AppError ||
+    (err &&
+    Number.isInteger(err.statusCode))
+  ) {
     const statusCode = err.statusCode || 500;
 
     return res.status(statusCode).json({

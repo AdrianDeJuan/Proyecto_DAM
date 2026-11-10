@@ -4,12 +4,19 @@ const productController = require('../controllers/product.controller');
 const validate = require('../middlewares/validation.middleware');
 
 const router = express.Router();
-const allowedStatuses = ['available', 'reserved', 'sold', 'draft'];
+const allowedStatuses = ['available',
+  'reserved',
+  'sold',
+  'draft'];
 const mongoIdSchema = z.string().regex(/^[a-fA-F0-9]{24}$/, 'Debe ser un MongoId válido');
 
 const productFields = {
   name: z.string().trim().min(2, 'name debe tener al menos 2 caracteres').max(120, 'name no puede superar 120 caracteres'),
-  description: z.string().trim().min(5, 'description debe tener al menos 5 caracteres').max(2000, 'description no puede superar 2000 caracteres'),
+  description: z
+    .string()
+    .trim()
+    .min(5, 'description debe tener al menos 5 caracteres')
+    .max(2000, 'description no puede superar 2000 caracteres'),
   category: mongoIdSchema,
   seller: mongoIdSchema,
   location: mongoIdSchema,
@@ -81,7 +88,9 @@ router.get('/', productController.getAll);
  */
 // Endpoint de la papelera: debe ir antes de /:id para que 'deleted' no se interprete como un ID.
 router.get('/deleted', productController.getDeleted);
-router.post('/', validate(createProductSchema), productController.createProduct);
+router.post('/',
+  validate(createProductSchema),
+  productController.createProduct);
 
 /**
  * @swagger
@@ -101,7 +110,9 @@ router.post('/', validate(createProductSchema), productController.createProduct)
  *       404:
  *         description: Producto no encontrado
  */
-router.get('/slug/:slug', validate(slugParamsSchema, 'params'), productController.getProductBySlug);
+router.get('/slug/:slug',
+  validate(slugParamsSchema, 'params'),
+  productController.getProductBySlug);
 
 /**
  * @swagger
@@ -117,7 +128,9 @@ router.get('/slug/:slug', validate(slugParamsSchema, 'params'), productControlle
  *       404:
  *         description: Producto no encontrado
  */
-router.patch('/:id/soft-delete', validate(idParamsSchema, 'params'), productController.softDeleteProduct);
+router.patch('/:id/soft-delete',
+  validate(idParamsSchema, 'params'),
+  productController.softDeleteProduct);
 /**
  * @swagger
  * /api/products/{id}/is-active:
@@ -136,7 +149,10 @@ router.patch('/:id/soft-delete', validate(idParamsSchema, 'params'), productCont
  *       200:
  *         description: Estado de actividad actualizado
  */
-router.patch('/:id/is-active', validate(idParamsSchema, 'params'), validate(isActiveSchema), productController.updateProductIsActive);
+router.patch('/:id/is-active',
+  validate(idParamsSchema, 'params'),
+  validate(isActiveSchema),
+  productController.updateProductIsActive);
 /**
  * @swagger
  * /api/products/{id}/change-status:
@@ -155,7 +171,10 @@ router.patch('/:id/is-active', validate(idParamsSchema, 'params'), validate(isAc
  *       200:
  *         description: Estado del producto actualizado
  */
-router.patch('/:id/change-status', validate(idParamsSchema, 'params'), validate(changeStatusSchema), productController.changeProductStatus);
+router.patch('/:id/change-status',
+  validate(idParamsSchema, 'params'),
+  validate(changeStatusSchema),
+  productController.changeProductStatus);
 /**
  * @swagger
  * /api/products/{id}/restore-delete:
@@ -170,7 +189,9 @@ router.patch('/:id/change-status', validate(idParamsSchema, 'params'), validate(
  *       404:
  *         description: Producto eliminado no encontrado
  */
-router.patch('/:id/restore-delete', validate(idParamsSchema, 'params'), productController.restoreDeletedProduct);
+router.patch('/:id/restore-delete',
+  validate(idParamsSchema, 'params'),
+  productController.restoreDeletedProduct);
 /**
  * @swagger
  * /api/products/{id}:
@@ -201,7 +222,12 @@ router.patch('/:id/restore-delete', validate(idParamsSchema, 'params'), productC
  *       400:
  *         description: Datos inválidos
  */
-router.get('/:id', validate(idParamsSchema, 'params'), productController.getProductById);
-router.patch('/:id', validate(idParamsSchema, 'params'), validate(updateProductSchema), productController.updateProduct);
+router.get('/:id',
+  validate(idParamsSchema, 'params'),
+  productController.getProductById);
+router.patch('/:id',
+  validate(idParamsSchema, 'params'),
+  validate(updateProductSchema),
+  productController.updateProduct);
 
 module.exports = router;

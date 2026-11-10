@@ -18,11 +18,15 @@ async function request(path, options = {}) {
     // Permite respuestas vacías o que no sean JSON.
   }
 
-  if (!response.ok || body?.success === false) {
+  if (
+    !response.ok ||
+    body?.success === false
+  ) {
     const message = body?.error?.message || body?.message || `Error ${response.status}`;
     const details = Array.isArray(body?.error?.details) ? body.error.details : [];
     const detailText = details
-      .map((item) => [item.field, item.message || item.value].filter(Boolean).join(': '))
+      .map((item) => [item.field,
+      item.message || item.value].filter(Boolean).join(': '))
       .filter(Boolean)
       .join('; ');
     const error = new Error(detailText ? `${message}: ${detailText}` : message);

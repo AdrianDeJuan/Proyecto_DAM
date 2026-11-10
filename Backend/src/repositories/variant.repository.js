@@ -2,23 +2,42 @@ const Variant = require('../models/variant.model');
 
 class VariantRepository {
   #populate(query) {
-    return query.populate('product', 'name slug category seller location status');
+    return query.populate(
+      'product',
+      'name slug category seller location status'
+    );
   }
 
   async getAll() {
-    return this.#populate(Variant.find({ deletedAt: null }).sort({ createdAt: -1 })).lean();
+    return this.#populate(
+      Variant.find({ deletedAt: null }).sort({ createdAt: -1 })
+    ).lean();
   }
 
   async getDeleted() {
-    return this.#populate(Variant.find({ deletedAt: { $type: 'date' } }).sort({ deletedAt: -1 })).lean();
+    return this.#populate(
+      Variant.find({
+        deletedAt: { $type: 'date' }
+      }).sort({ deletedAt: -1 })
+    ).lean();
   }
 
   async getById(id) {
-    return this.#populate(Variant.findOne({ _id: id, deletedAt: null })).lean();
+    return this.#populate(
+      Variant.findOne({
+        _id: id,
+        deletedAt: null
+      })
+    ).lean();
   }
 
   async getBySku(sku) {
-    return this.#populate(Variant.findOne({ sku: sku.trim(), deletedAt: null })).lean();
+    return this.#populate(
+      Variant.findOne({
+        sku: sku.trim(),
+        deletedAt: null
+      })
+    ).lean();
   }
 
   async skuExists(sku) {
@@ -26,7 +45,12 @@ class VariantRepository {
   }
 
   async getByProductId(productId) {
-    return this.#populate(Variant.find({ product: productId, deletedAt: null }).sort({ createdAt: -1 })).lean();
+    return this.#populate(
+      Variant.find({
+        product: productId,
+        deletedAt: null
+      }).sort({ createdAt: -1 })
+    ).lean();
   }
 
   async create(data) {
@@ -35,33 +59,80 @@ class VariantRepository {
   }
 
   async updateById(id, data) {
-    return this.#populate(Variant.findOneAndUpdate(
-      { _id: id, deletedAt: null }, { $set: data }, { new: true, runValidators: true }
-    )).lean();
+    return this.#populate(
+      Variant.findOneAndUpdate(
+        {
+          _id: id,
+          deletedAt: null
+        },
+        { $set: data },
+        {
+          new: true,
+          runValidators: true
+        }
+      )
+    ).lean();
   }
 
   async softDeleteById(id) {
-    return this.#populate(Variant.findOneAndUpdate(
-      { _id: id, deletedAt: null }, { $set: { deletedAt: new Date() } }, { new: true }
-    )).lean();
+    return this.#populate(
+      Variant.findOneAndUpdate(
+        {
+          _id: id,
+          deletedAt: null
+        },
+        { $set: { deletedAt: new Date() } },
+        { new: true }
+      )
+    ).lean();
   }
 
   async restoreDeleteById(id) {
-    return this.#populate(Variant.findOneAndUpdate(
-      { _id: id, deletedAt: { $type: 'date' } }, { $set: { deletedAt: null } }, { new: true, runValidators: true }
-    )).lean();
+    return this.#populate(
+      Variant.findOneAndUpdate(
+        {
+          _id: id,
+          deletedAt: { $type: 'date' }
+        },
+        { $set: { deletedAt: null } },
+        {
+          new: true,
+          runValidators: true
+        }
+      )
+    ).lean();
   }
 
   async updateIsActiveById(id, isActive) {
-    return this.#populate(Variant.findOneAndUpdate(
-      { _id: id, deletedAt: null }, { $set: { isActive } }, { new: true, runValidators: true }
-    )).lean();
+    return this.#populate(
+      Variant.findOneAndUpdate(
+        {
+          _id: id,
+          deletedAt: null
+        },
+        { $set: { isActive } },
+        {
+          new: true,
+          runValidators: true
+        }
+      )
+    ).lean();
   }
 
   async updateStatusById(id, status) {
-    return this.#populate(Variant.findOneAndUpdate(
-      { _id: id, deletedAt: null }, { $set: { status } }, { new: true, runValidators: true }
-    )).lean();
+    return this.#populate(
+      Variant.findOneAndUpdate(
+        {
+          _id: id,
+          deletedAt: null
+        },
+        { $set: { status } },
+        {
+          new: true,
+          runValidators: true
+        }
+      )
+    ).lean();
   }
 }
 

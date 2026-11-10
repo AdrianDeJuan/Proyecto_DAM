@@ -33,7 +33,9 @@ export function useProducts() {
       const data = await productService.getProductsForAdmin();
       setProducts(data.products || []);
       setDeletedProducts(data.deletedProducts || []);
-      if (data.warnings?.length) {
+      if (
+        data.warnings?.length
+      ) {
         setError(`Los productos se han cargado, pero hay servicios auxiliares que no responden: ${data.warnings.join(' | ')}`);
       }
       return data;
@@ -77,7 +79,8 @@ export function useProducts() {
 
   const createProduct = useCallback(async (data) => {
     const created = await productService.createProductBundle(data);
-    setProducts((current) => [created, ...current.filter((item) => item._id !== created._id)]);
+    setProducts((current) => [created,
+      ...current.filter((item) => item._id !== created._id)]);
     return created;
   }, []);
 
@@ -96,28 +99,40 @@ export function useProducts() {
       deletedAt: response?.deletedAt || new Date().toISOString()
     };
     setProducts((items) => items.filter((item) => item._id !== id));
-    setDeletedProducts((items) => [deleted, ...items.filter((item) => item._id !== id)]);
+    setDeletedProducts((items) => [deleted,
+      ...items.filter((item) => item._id !== id)]);
     return deleted;
   }, [products]);
 
   const restoreDeletedProduct = useCallback(async (id) => {
     const current = deletedProducts.find((item) => item._id === id);
     const response = await productService.restoreDeletedProduct(id);
-    const restored = { ...(current || {}), ...response, deletedAt: null };
+    const restored = {
+      ...(current || {}),
+      ...response,
+      deletedAt: null
+    };
     setDeletedProducts((items) => items.filter((item) => item._id !== id));
-    setProducts((items) => [restored, ...items.filter((item) => item._id !== id)]);
+    setProducts((items) => [restored,
+      ...items.filter((item) => item._id !== id)]);
     return restored;
   }, [deletedProducts]);
 
   const setProductActive = useCallback(async (id, isActive) => {
     const updated = await productService.updateProductIsActive(id, isActive);
-    setProducts((items) => items.map((item) => (item._id === id ? { ...item, ...updated } : item)));
+    setProducts((items) => items.map((item) => (item._id === id ? {
+      ...item,
+      ...updated
+    } : item)));
     return updated;
   }, []);
 
   const setProductStatus = useCallback(async (id, status) => {
     const updated = await productService.changeProductStatus(id, status);
-    setProducts((items) => items.map((item) => (item._id === id ? { ...item, ...updated } : item)));
+    setProducts((items) => items.map((item) => (item._id === id ? {
+      ...item,
+      ...updated
+    } : item)));
     return updated;
   }, []);
 

@@ -7,7 +7,10 @@ export function AppProvider({ children }) {
   // por lo que currentUser empieza en null y queda preparado para esa parte.
   const [currentUser, setCurrentUser] = useState(null);
 
-  const value = useMemo(() => ({ currentUser, setCurrentUser }), [currentUser]);
+  const value = useMemo(() => ({
+    currentUser,
+    setCurrentUser
+  }), [currentUser]);
 
   return <AppContext.Provider value={value}>{children}</AppContext.Provider>;
 }

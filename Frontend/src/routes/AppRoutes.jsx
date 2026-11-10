@@ -32,38 +32,134 @@ import VariantEdit from '../pages/variants/Edit.jsx';
 export default function AppRoutes() {
   return (
     <Routes>
-      <Route path="/" element={<Layout />}>
-        <Route index element={<Navigate to="/admin/products" replace />} />
-        <Route path="admin/products" element={<ProductAdminDashboard />} />
-        <Route path="products" element={<ProductList />} />
-        <Route path="products/new" element={<ProductNew />} />
-        <Route path="products/:id/edit" element={<ProductEdit />} />
+      <Route
+        path="/"
+        element={<Layout />}>
+        <Route
+          index
+          element={<Navigate
+            to="/admin/products"
+            replace />} />
+
+        <Route
+          path="admin/products"
+          element={<ProductAdminDashboard />} />
+
+        <Route
+          path="products"
+          element={<ProductList />} />
+
+        <Route
+          path="products/new"
+          element={<ProductNew />} />
+
+        <Route
+          path="products/:id/edit"
+          element={<ProductEdit />} />
+
         {/* La página ProductDetails está desactivada y no se utiliza. */}
-        <Route path="admin/categories" element={<CategoryAdminDashboard />} />
-        <Route path="admin/categories/list" element={<CategoryList />} />
-        <Route path="admin/categories/new" element={<CategoryNew />} />
-        <Route path="admin/categories/:id/edit" element={<CategoryEdit />} />
-        <Route path="admin/locations" element={<LocationAdminDashboard />} />
-        <Route path="admin/locations/list" element={<LocationList />} />
-        <Route path="admin/locations/new" element={<LocationNew />} />
-        <Route path="admin/locations/:id/edit" element={<LocationEdit />} />
-        <Route path="admin/roles" element={<RoleAdminDashboard />} />
-        <Route path="admin/roles/list" element={<RoleList />} />
-        <Route path="admin/roles/new" element={<RoleNew />} />
-        <Route path="admin/roles/:id/edit" element={<RoleEdit />} />
-        <Route path="admin/users" element={<UserAdminDashboard />} />
-        <Route path="admin/users/list" element={<UserList />} />
-        <Route path="admin/users/new" element={<UserNew />} />
-        <Route path="admin/users/:id/edit" element={<UserEdit />} />
-        <Route path="admin/sellers" element={<SellerAdminDashboard />} />
-        <Route path="admin/sellers/list" element={<SellerList />} />
-        <Route path="admin/sellers/new" element={<SellerNew />} />
-        <Route path="admin/sellers/:id/edit" element={<SellerEdit />} />
-        <Route path="admin/variants" element={<VariantAdminDashboard />} />
-        <Route path="admin/variants/list" element={<VariantList />} />
-        <Route path="admin/variants/new" element={<VariantNew />} />
-        <Route path="admin/variants/:id/edit" element={<VariantEdit />} />
-        <Route path="*" element={<Navigate to="/admin/products" replace />} />
+
+        <Route
+          path="admin/categories"
+          element={<CategoryAdminDashboard />} />
+
+        <Route
+          path="admin/categories/list"
+          element={<CategoryList />} />
+
+        <Route
+          path="admin/categories/new"
+          element={<CategoryNew />} />
+
+        <Route
+          path="admin/categories/:id/edit"
+          element={<CategoryEdit />} />
+
+        <Route
+          path="admin/locations"
+          element={<LocationAdminDashboard />} />
+
+        <Route
+          path="admin/locations/list"
+          element={<LocationList />} />
+
+        <Route
+          path="admin/locations/new"
+          element={<LocationNew />} />
+
+        <Route
+          path="admin/locations/:id/edit"
+          element={<LocationEdit />} />
+
+        <Route
+          path="admin/roles"
+          element={<RoleAdminDashboard />} />
+
+        <Route
+          path="admin/roles/list"
+          element={<RoleList />} />
+
+        <Route
+          path="admin/roles/new"
+          element={<RoleNew />} />
+
+        <Route
+          path="admin/roles/:id/edit"
+          element={<RoleEdit />} />
+
+        <Route
+          path="admin/users"
+          element={<UserAdminDashboard />} />
+
+        <Route
+          path="admin/users/list"
+          element={<UserList />} />
+
+        <Route
+          path="admin/users/new"
+          element={<UserNew />} />
+
+        <Route
+          path="admin/users/:id/edit"
+          element={<UserEdit />} />
+
+        <Route
+          path="admin/sellers"
+          element={<SellerAdminDashboard />} />
+
+        <Route
+          path="admin/sellers/list"
+          element={<SellerList />} />
+
+        <Route
+          path="admin/sellers/new"
+          element={<SellerNew />} />
+
+        <Route
+          path="admin/sellers/:id/edit"
+          element={<SellerEdit />} />
+
+        <Route
+          path="admin/variants"
+          element={<VariantAdminDashboard />} />
+
+        <Route
+          path="admin/variants/list"
+          element={<VariantList />} />
+
+        <Route
+          path="admin/variants/new"
+          element={<VariantNew />} />
+
+        <Route
+          path="admin/variants/:id/edit"
+          element={<VariantEdit />} />
+
+        <Route
+          path="*"
+          element={<Navigate
+            to="/admin/products"
+            replace />} />
       </Route>
     </Routes>
   );

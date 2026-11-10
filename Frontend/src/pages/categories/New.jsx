@@ -9,17 +9,35 @@ export default function New() {
   const { create, error } = useCategories();
   const [submitting, setSubmitting] = useState(false);
   const [formError, setFormError] = useState('');
-  
+
   async function handleSubmit(payload) {
-    setSubmitting(true); setFormError('');
-    try { await create(payload); navigate(ROUTES.adminCategories); }
-    catch (err) { setFormError(err.message || 'No se pudo crear el registro.'); }
-    finally { setSubmitting(false); }
+    setSubmitting(true);
+    setFormError('');
+    try {
+      await create(payload);
+      navigate(ROUTES.adminCategories);
+    } catch (err) {
+      setFormError(err.message || 'No se pudo crear el registro.');
+    } finally {
+      setSubmitting(false);
+    }
   }
   return <section>
-    <Link className="back-link" to={ROUTES.adminCategories}>← Volver al dashboard</Link>
-    <div className="page-header compact"><div><p className="eyebrow">NUEVO CATEGORÍA</p><h1>Crear categoría</h1><p className="muted">Gestiona las categorías del catálogo.</p></div></div>
+    <Link
+      className="back-link"
+      to={ROUTES.adminCategories}>← Volver al dashboard</Link>
+
+    <div className="page-header compact"><div>
+      <p className="eyebrow">NUEVO CATEGORÍA</p>
+      <h1>Crear categoría</h1>
+      <p className="muted">Gestiona las categorías del catálogo.</p>
+    </div></div>
+
     {(formError || error) && <div className="alert error">{formError || error}</div>}
-     <CategoryForm  onSubmit={handleSubmit} onCancel={() => navigate(ROUTES.adminCategories)} submitting={submitting} />
+
+    <CategoryForm
+      onSubmit={handleSubmit}
+      onCancel={() => navigate(ROUTES.adminCategories)}
+      submitting={submitting} />
   </section>;
 }

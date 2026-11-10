@@ -7,7 +7,10 @@ class ProductRepository {
       .populate({
         path: 'seller',
         select: 'user displayName bio trustScore trustLevel totalSales isVerified isActive',
-        populate: { path: 'user', select: 'name email' }
+        populate: {
+          path: 'user',
+          select: 'name email'
+        }
       })
       .populate('location', 'city street postalCode');
   }
@@ -27,11 +30,21 @@ class ProductRepository {
   }
 
   async getById(id) {
-    return this.#populate(Product.findOne({ _id: id, deletedAt: null })).lean();
+    return this.#populate(
+      Product.findOne({
+        _id: id,
+        deletedAt: null
+      })
+    ).lean();
   }
 
   async getBySlug(slug) {
-    return this.#populate(Product.findOne({ slug, deletedAt: null })).lean();
+    return this.#populate(
+      Product.findOne({
+        slug,
+        deletedAt: null
+      })
+    ).lean();
   }
 
   async create(data) {
@@ -40,48 +53,89 @@ class ProductRepository {
   }
 
   async updateById(id, data) {
-    return this.#populate(Product.findOneAndUpdate(
-      { _id: id, deletedAt: null },
-      { $set: data },
-      { new: true, runValidators: true }
-    )).lean();
+    return this.#populate(
+      Product.findOneAndUpdate(
+        {
+          _id: id,
+          deletedAt: null
+        },
+        { $set: data },
+        {
+          new: true,
+          runValidators: true
+        }
+      )
+    ).lean();
   }
 
   async updateIsActiveById(id, isActive) {
-    return this.#populate(Product.findOneAndUpdate(
-      { _id: id, deletedAt: null },
-      { $set: { isActive } },
-      { new: true, runValidators: true }
-    )).lean();
+    return this.#populate(
+      Product.findOneAndUpdate(
+        {
+          _id: id,
+          deletedAt: null
+        },
+        { $set: { isActive } },
+        {
+          new: true,
+          runValidators: true
+        }
+      )
+    ).lean();
   }
 
   async updateStatusById(id, status) {
-    return this.#populate(Product.findOneAndUpdate(
-      { _id: id, deletedAt: null },
-      { $set: { status } },
-      { new: true, runValidators: true }
-    )).lean();
+    return this.#populate(
+      Product.findOneAndUpdate(
+        {
+          _id: id,
+          deletedAt: null
+        },
+        { $set: { status } },
+        {
+          new: true,
+          runValidators: true
+        }
+      )
+    ).lean();
   }
 
   async softDeleteById(id) {
-    return this.#populate(Product.findOneAndUpdate(
-      { _id: id, deletedAt: null },
-      { $set: { deletedAt: new Date() } },
-      { new: true }
-    )).lean();
+    return this.#populate(
+      Product.findOneAndUpdate(
+        {
+          _id: id,
+          deletedAt: null
+        },
+        { $set: { deletedAt: new Date() } },
+        { new: true }
+      )
+    ).lean();
   }
 
   async restoreDeleteById(id) {
-    return this.#populate(Product.findOneAndUpdate(
-      { _id: id, deletedAt: { $type: 'date' } },
-      { $set: { deletedAt: null } },
-      { new: true, runValidators: true }
-    )).lean();
+    return this.#populate(
+      Product.findOneAndUpdate(
+        {
+          _id: id,
+          deletedAt: { $type: 'date' }
+        },
+        { $set: { deletedAt: null } },
+        {
+          new: true,
+          runValidators: true
+        }
+      )
+    ).lean();
   }
 
   async slugExists(slug, excludeId) {
     const filter = { slug };
-    if (excludeId) filter._id = { $ne: excludeId };
+
+    if (excludeId) {
+      filter._id = { $ne: excludeId };
+    }
+
     return Boolean(await Product.exists(filter));
   }
 

@@ -16,7 +16,7 @@ export async function getSellerFormOptions(excludeSellerId) {
   // Seller.user tiene índice unique incluso cuando el perfil está en papelera.
   // También excluimos esos usuarios para no ofrecer una opción que MongoDB rechazará.
   const assignedUserIds = new Set([
-    ...(sellers || []).filter((seller) => String(seller._id) !== String(excludeSellerId || '')) ,
+    ...(sellers || []).filter((seller) => String(seller._id) !== String(excludeSellerId || '')),
     ...(deletedSellers || [])
   ].map((seller) => String(seller.user?._id || seller.user)));
   return {

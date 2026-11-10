@@ -14,7 +14,14 @@ const User = require('../models/user.model');
 const Variant = require('../models/variant.model');
 const { Product } = require('../models/product.model');
 
-const seededModels = [Role, Location, Category, User, Seller, Product, Variant, Image];
+const seededModels = [Role,
+  Location,
+  Category,
+  User,
+  Seller,
+  Product,
+  Variant,
+  Image];
 const clearRequested = process.argv.includes('--clear') || process.argv.includes('--reset');
 const clearOnly = process.argv.includes('--clear') && !process.argv.includes('--reset');
 
@@ -53,148 +60,175 @@ const runSeeder = async () => {
 
     // 1. Roles
     console.log('📦 Preparando roles...');
-    const buyerRole = await upsert(Role, { name: 'buyer' }, {
-      name: 'buyer',
-      description: 'Usuario comprador estándar',
-      permissions: ['product:read']
-    });
+    const buyerRole = await upsert(Role,
+      { name: 'buyer' },
+      {
+        name: 'buyer',
+        description: 'Usuario comprador estándar',
+        permissions: ['product:read']
+      });
 
-    const sellerRole = await upsert(Role, { name: 'seller' }, {
-      name: 'seller',
-      description: 'Usuario vendedor habilitado para publicar',
-      permissions: ['product:read', 'product:create', 'product:update', 'product:delete']
-    });
+    const sellerRole = await upsert(Role,
+      { name: 'seller' },
+      {
+        name: 'seller',
+        description: 'Usuario vendedor habilitado para publicar',
+        permissions: ['product:read',
+          'product:create',
+          'product:update',
+          'product:delete']
+      });
 
     // 2. Ubicación independiente
     console.log('📦 Preparando ubicación...');
-    const locationVal = await upsert(Location, {
-      city: 'Valencia',
-      street: 'Calle Xàtiva (Junto a la Estación del Norte)',
-      postalCode: '46002'
-    }, {
-      city: 'Valencia',
-      street: 'Calle Xàtiva (Junto a la Estación del Norte)',
-      postalCode: '46002'
-    });
+    const locationVal = await upsert(Location,
+      {
+        city: 'Valencia',
+        street: 'Calle Xàtiva (Junto a la Estación del Norte)',
+        postalCode: '46002'
+      },
+      {
+        city: 'Valencia',
+        street: 'Calle Xàtiva (Junto a la Estación del Norte)',
+        postalCode: '46002'
+      });
 
     // 3. Categoría independiente
     console.log('📦 Preparando categoría...');
-    const categorySport = await upsert(Category, { slug: 'deporte-y-ocio' }, {
-      name: 'Deporte y Ocio',
-      slug: 'deporte-y-ocio',
-      description: 'Bicicletas, equipamiento deportivo y actividades al aire libre',
-      isActive: true
-    });
+    const categorySport = await upsert(Category,
+      { slug: 'deporte-y-ocio' },
+      {
+        name: 'Deporte y Ocio',
+        slug: 'deporte-y-ocio',
+        description: 'Bicicletas, equipamiento deportivo y actividades al aire libre',
+        isActive: true
+      });
 
     // 4. Usuario separado de su perfil de vendedor
     console.log('📦 Preparando usuario...');
-    const userAna = await upsert(User, { email: 'ana.garcia@example.com' }, {
-      name: 'Ana García',
-      email: 'ana.garcia@example.com',
-      phone: '+34 612 345 678',
-      role: sellerRole._id,
-      location: locationVal._id,
-      status: 'active',
-      isActive: true,
-      deletedAt: null
-    });
+    const userAna = await upsert(User,
+      { email: 'ana.garcia@example.com' },
+      {
+        name: 'Ana García',
+        email: 'ana.garcia@example.com',
+        phone: '+34 612 345 678',
+        role: sellerRole._id,
+        location: locationVal._id,
+        status: 'active',
+        isActive: true,
+        deletedAt: null
+      });
 
     // Mantiene un rol de comprador disponible para futuras pruebas.
-    await upsert(User, { email: 'marcos.comprador@example.com' }, {
-      name: 'Marcos Ruiz',
-      email: 'marcos.comprador@example.com',
-      phone: '+34 611 222 333',
-      role: buyerRole._id,
-      location: locationVal._id,
-      status: 'active',
-      isActive: true,
-      deletedAt: null
-    });
+    await upsert(User,
+      { email: 'marcos.comprador@example.com' },
+      {
+        name: 'Marcos Ruiz',
+        email: 'marcos.comprador@example.com',
+        phone: '+34 611 222 333',
+        role: buyerRole._id,
+        location: locationVal._id,
+        status: 'active',
+        isActive: true,
+        deletedAt: null
+      });
 
     // 5. Perfil comercial en su propia colección
     console.log('📦 Preparando perfil de vendedor...');
-    const sellerAna = await upsert(Seller, { user: userAna._id }, {
-      user: userAna._id,
-      displayName: `Vendedor ${userAna.name}`,
-      bio: 'Venta de bicicletas y material deportivo en buen estado.',
-      trustScore: 98,
-      trustLevel: 'vendedor_confiable',
-      totalSales: 12,
-      isVerified: true
-    });
+    const sellerAna = await upsert(Seller,
+      { user: userAna._id },
+      {
+        user: userAna._id,
+        displayName: `Vendedor ${userAna.name}`,
+        bio: 'Venta de bicicletas y material deportivo en buen estado.',
+        trustScore: 98,
+        trustLevel: 'vendedor_confiable',
+        totalSales: 12,
+        isVerified: true
+      });
 
     // 6. Producto sin precio/stock/imagenes embebidos; usa referencias independientes.
     console.log('📦 Preparando producto...');
-    const productBike = await upsert(Product, {
-      slug: 'bicicleta-de-montana-rockrider-st-530'
-    }, {
-      name: 'Bicicleta de montaña Rockrider ST 530',
-      slug: 'bicicleta-de-montana-rockrider-st-530',
-      description: 'Bicicleta de montaña de segunda mano, revisada y en buen estado de funcionamiento.',
-      category: categorySport._id,
-      seller: sellerAna._id,
-      location: locationVal._id,
-      status: 'available',
-      isActive: true,
-      deletedAt: null
-    });
+    const productBike = await upsert(Product,
+      {
+        slug: 'bicicleta-de-montana-rockrider-st-530'
+      },
+      {
+        name: 'Bicicleta de montaña Rockrider ST 530',
+        slug: 'bicicleta-de-montana-rockrider-st-530',
+        description: 'Bicicleta de montaña de segunda mano, revisada y en buen estado de funcionamiento.',
+        category: categorySport._id,
+        seller: sellerAna._id,
+        location: locationVal._id,
+        status: 'available',
+        isActive: true,
+        deletedAt: null
+      });
 
     // 7. Precio, SKU y stock pertenecen a Variant.
     console.log('📦 Preparando variante...');
-    const variantBikeM = await upsert(Variant, { sku: 'ROCKRIDER-ST530-M-RED' }, {
-      product: productBike._id,
-      sku: 'ROCKRIDER-ST530-M-RED',
-      model: 'ST 530',
-      color: 'Negro / Rojo',
-      price: 350,
-      stock: 1,
-      status: 'available',
-      extraAttributes: {
-        talla: 'M',
-        rodado: '27.5'
-      }
-    });
+    const variantBikeM = await upsert(Variant,
+      { sku: 'ROCKRIDER-ST530-M-RED' },
+      {
+        product: productBike._id,
+        sku: 'ROCKRIDER-ST530-M-RED',
+        model: 'ST 530',
+        color: 'Negro / Rojo',
+        price: 350,
+        stock: 1,
+        status: 'available',
+        extraAttributes: {
+          talla: 'M',
+          rodado: '27.5'
+        }
+      });
 
     // 8. Imágenes en colección independiente con referencia polimórfica.
     console.log('📦 Preparando imágenes...');
-    await upsert(Image, {
-      url: 'https://images.unsplash.com/photo-1571068316344-75bc76f77890',
-      entityId: productBike._id,
-      entityType: 'Product'
-    }, {
-      url: 'https://images.unsplash.com/photo-1571068316344-75bc76f77890',
-      publicId: null,
-      entityId: productBike._id,
-      entityType: 'Product',
-      isMain: true,
-      order: 0
-    });
+    await upsert(Image,
+      {
+        url: 'https://images.unsplash.com/photo-1571068316344-75bc76f77890',
+        entityId: productBike._id,
+        entityType: 'Product'
+      },
+      {
+        url: 'https://images.unsplash.com/photo-1571068316344-75bc76f77890',
+        publicId: null,
+        entityId: productBike._id,
+        entityType: 'Product',
+        isMain: true,
+        order: 0
+      });
 
-    await upsert(Image, {
-      url: 'https://images.unsplash.com/photo-1571068316344-75bc76f77890',
-      entityId: variantBikeM._id,
-      entityType: 'Variant'
-    }, {
-      url: 'https://images.unsplash.com/photo-1571068316344-75bc76f77890',
-      publicId: null,
-      entityId: variantBikeM._id,
-      entityType: 'Variant',
-      isMain: true,
-      order: 1
-    });
+    await upsert(Image,
+      {
+        url: 'https://images.unsplash.com/photo-1571068316344-75bc76f77890',
+        entityId: variantBikeM._id,
+        entityType: 'Variant'
+      },
+      {
+        url: 'https://images.unsplash.com/photo-1571068316344-75bc76f77890',
+        publicId: null,
+        entityId: variantBikeM._id,
+        entityType: 'Variant',
+        isMain: true,
+        order: 1
+      });
 
-    await upsert(Image, {
-      url: 'https://ui-avatars.com/api/?name=Ana+Garcia',
-      entityId: userAna._id,
-      entityType: 'User'
-    }, {
-      url: 'https://ui-avatars.com/api/?name=Ana+Garcia',
-      publicId: null,
-      entityId: userAna._id,
-      entityType: 'User',
-      isMain: true,
-      order: 0
-    });
+    await upsert(Image,
+      {
+        url: 'https://ui-avatars.com/api/?name=Ana+Garcia',
+        entityId: userAna._id,
+        entityType: 'User'
+      },
+      {
+        url: 'https://ui-avatars.com/api/?name=Ana+Garcia',
+        publicId: null,
+        entityId: userAna._id,
+        entityType: 'User',
+        isMain: true,
+        order: 0
+      });
 
     console.log('\n✨ Seeder ejecutado correctamente. Los documentos permanecen separados por colección.');
     console.log('----------------------------------------------------');
@@ -210,14 +244,18 @@ const runSeeder = async () => {
     console.log('----------------------------------------------------');
   } catch (error) {
     console.error('❌ Error al ejecutar el seeder:', error.message);
-    if (error.errors) {
+    if (
+      error.errors
+    ) {
       for (const [field, detail] of Object.entries(error.errors)) {
         console.error(`  - ${field}: ${detail.message}`);
       }
     }
     process.exitCode = 1;
   } finally {
-    if (mongoose.connection.readyState !== 0) {
+    if (
+      mongoose.connection.readyState !== 0
+    ) {
       try {
         await mongoose.disconnect();
         console.log('🔌 Desconectado de MongoDB.');
