@@ -18,6 +18,13 @@ class LocationRepository {
       .lean();
   }
 
+  async getDeletedById(id) {
+    return Location.findOne({
+      _id: id,
+      deletedAt: { $type: 'date' }
+    }).lean();
+  }
+
   async getById(id) {
     return Location.findOne({
       _id: id,
@@ -44,13 +51,13 @@ class LocationRepository {
     ).lean();
   }
 
-  async softDeleteById(id) {
+  async softDeleteById(id, deletedAt = new Date()) {
     return Location.findOneAndUpdate(
       {
         _id: id,
         deletedAt: null
       },
-      { $set: { deletedAt: new Date() } },
+      { $set: { deletedAt } },
       { new: true }
     ).lean();
   }

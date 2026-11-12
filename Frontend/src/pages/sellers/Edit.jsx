@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import ErrorMessage from '../../components/ErrorMessage';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import Skeleton from '../../components/Skeleton';
 import SellerForm from '../../features/sellers/components/forms/SellerForm';
@@ -44,10 +45,11 @@ export default function Edit() {
   if (
     !record
   )
-    return <div className="alert error">
-    {formError || error || 'Registro no encontrado.'}
-    <Link to={ROUTES.adminSellers}>Volver</Link>
-  </div>;
+    return (
+      <ErrorMessage message={formError || error || 'Registro no encontrado.'}>
+        <Link to={ROUTES.adminSellers}>Volver</Link>
+      </ErrorMessage>
+    );
   return <section>
     <Link
       className="back-link"
@@ -58,7 +60,7 @@ export default function Edit() {
       <h1>{record.displayName || 'Editar vendedor'}</h1>
     </div></div>
 
-    {(formError || error) && <div className="alert error">{formError || error}</div>}
+    <ErrorMessage message={formError || error} />
 
     <SellerForm
       initialValues={record}

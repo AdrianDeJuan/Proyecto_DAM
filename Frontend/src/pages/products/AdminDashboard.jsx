@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import ErrorMessage from '../../components/ErrorMessage';
 import { Link } from 'react-router-dom';
 import Skeleton from '../../components/Skeleton';
 import { useProducts } from '../../hooks/useProducts';
@@ -319,15 +320,17 @@ export default function AdminDashboard() {
         </div>
       )}
 
-      {error && <div
-        className="alert error"
-        role="alert">
-        <span>{error}</span>
-        <button
-          type="button"
-          className="button button-ghost"
-          onClick={() => loadDashboard().catch(() => { })}>Reintentar</button>
-      </div>}
+      {error && (
+        <ErrorMessage message={error}>
+          <button
+            type="button"
+            className="button button-ghost"
+            onClick={() => loadDashboard().catch(() => { })}
+          >
+            Reintentar
+          </button>
+        </ErrorMessage>
+      )}
 
       {loading ?
         <Skeleton

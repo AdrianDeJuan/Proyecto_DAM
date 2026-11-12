@@ -1,95 +1,80 @@
+const mongoose = require('mongoose');
 const productRepository = require('../repositories/product.repository');
+const Variant = require('../models/variant.model');
 const imageRepository = require('../repositories/image.repository');
 const Category = require('../models/category.model');
 const Seller = require('../models/seller.model');
 const Location = require('../models/location.model');
 const User = require('../models/user.model');
-require('../models/role.model');
+const Role = require('../models/role.model');
 const { generateSlug } = require('../utils/slug.util');
 const AppError = require('../utils/app-error');
 
-const ALLOWED_STATUSES = ['available',
+const ALLOWED_STATUSES = [
+  'available',
   'reserved',
   'sold',
-  'draft'];
-const ALLOWED_FIELDS = ['name',
+  'draft'
+];
+
+const ALLOWED_FIELDS = [
+  'name',
   'description',
   'category',
   'seller',
   'location',
   'status',
-  'slug'];
-const RELATIONS = [
-  {
-    field: 'category',
-    Model: Category,
-    label: 'categoría'
-  },
-  {
-    field: 'seller',
-    Model: Seller,
-    label: 'vendedor'
-  },
-  {
-    field: 'location',
-    Model: Location,
-    label: 'ubicación'
-  }
+  'slug'
 ];
+
 const hasOwn = (object, field) => Object.prototype.hasOwnProperty.call(object, field);
 
-const validateId = (id) => {
-  if (
-    typeof id !== 'string' ||
-    !/^[a-fA-F0-9]{24}$/.test(id)
-  ) {
-    throw new AppError('ID de producto inválido',
-      400,
-      'INVALID_ID');
+const requireProduct = (product) => {
+  if (!product) {
+    throw new AppError(
+      'Producto no encontrado',
+      404,
+      'NOT_FOUND'
+    );
   }
-};
 
-const validateProduct = (product) => {
-  if (!product) throw new AppError('Producto no encontrado',
-    404,
-    'NOT_FOUND');
   return product;
 };
 
 class ProductService {
-  async #withImages(entities) {
-    const entityList = Array.isArray(entities)
-      ? entities
-      : entities
-        ? [entities]
+  async #withImages(products) {
+    const productList = Array.isArray(products)
+      ? products
+      : products
+        ? [products]
         : [];
 
-    if (!entityList.length) {
-      return Array.isArray(entities) ? [] : null;
+    if (!productList.length) {
+      return Array.isArray(products) ? [] : null;
     }
 
     const images = await imageRepository.getByEntityIds(
       'Product',
-      entityList.map((entity) => entity._id)
+      productList.map((product) => product._id)
     );
-    const imagesByEntity = new Map();
+    const imagesByProduct = new Map();
 
     images.forEach((image) => {
-      const entityId = String(image.entityId);
-      const currentImages = imagesByEntity.get(entityId) || [];
+      const productId = String(image.entityId);
+      const currentImages = imagesByProduct.get(productId) || [];
 
       currentImages.push(image);
-      imagesByEntity.set(entityId, currentImages);
+      imagesByProduct.set(productId, currentImages);
     });
 
-    const entitiesWithImages = entityList.map((entity) => ({
-      ...entity,
-      images: imagesByEntity.get(String(entity._id)) || []
+    const productsWithImages = productList.map((product) => ({
+      ...product,
+      images: imagesByProduct.get(String(product._id)) || []
     }));
 
-    return Array.isArray(entities)
-      ? entitiesWithImages
-      : entitiesWithImages[0];
+    return Array.isArray(products)
+      ? productsWithImages
+      : productsWithImages[0];
   }
 
   async getAll() {
@@ -97,9 +82,10 @@ class ProductService {
   }
 
   async getById(id) {
-    validateId(id);
-    const product = await productRepository.getById(id);
-    return validateProduct(await this.#withImages(product));
+    this.#validateId(id);
+    return requireProduct(
+      await this.#withImages(await productRepository.getById(id))
+    );
   }
 
   async getDeleted() {
@@ -107,230 +93,421 @@ class ProductService {
   }
 
   async getBySlug(slug) {
-    if (
-      typeof slug !== 'string' ||
-      !slug.trim()
-    ) {
-      throw new AppError('slug es obligatorio',
+    if (typeof slug !== 'string' || !slug.trim()) {
+      throw new AppError(
+        'slug es obligatorio',
         400,
-        'VALIDATION_ERROR');
+        'VALIDATION_ERROR'
+      );
     }
-    const product = await productRepository.getBySlug(slug.trim().toLowerCase());
-    return validateProduct(await this.#withImages(product));
+
+    const product = await productRepository.getBySlug(
+      slug.trim().toLowerCase()
+    );
+
+    return requireProduct(await this.#withImages(product));
   }
 
   async create(payload) {
     this.#validatePayload(payload, true);
     await this.#ensureValidRelations(payload);
 
-    const productData = { ...payload };
-    productData.name = productData.name.trim();
-    productData.description = productData.description.trim();
-    productData.slug = await this.#buildUniqueSlug(productData.slug || productData.name);
-    const product = await productRepository.create(productData);
-    return this.#withImages(product);
+    const data = {
+      ...payload,
+      name: payload.name.trim(),
+      description: payload.description.trim()
+    };
+
+    data.slug = await this.#buildUniqueSlug(data.slug || data.name);
+
+    try {
+      const product = await productRepository.create(data);
+      return this.#withImages(product);
+    } catch (error) {
+      this.#handleDuplicateSlug(error);
+      throw error;
+    }
   }
 
   async update(id, payload) {
-    validateId(id);
+    this.#validateId(id);
     this.#validatePayload(payload, false);
-    await this.#ensureValidRelations(payload);
 
-    const current = validateProduct(await productRepository.getById(id));
-    const updateData = { ...payload };
-    if (
-      hasOwn(payload, 'slug') ||
-      (payload.name &&
-      !hasOwn(payload, 'slug'))
-    ) {
-      updateData.slug = await this.#buildUniqueSlug(hasOwn(payload, 'slug') ? payload.slug : payload.name, current._id);
+    const current = requireProduct(await productRepository.getById(id));
+    await this.#ensureValidRelations({
+      category: hasOwn(payload, 'category')
+        ? payload.category
+        : this.#relationId(current.category),
+      seller: hasOwn(payload, 'seller')
+        ? payload.seller
+        : this.#relationId(current.seller),
+      location: hasOwn(payload, 'location')
+        ? payload.location
+        : this.#relationId(current.location)
+    });
+
+    const data = { ...payload };
+
+    if (data.name !== undefined) data.name = data.name.trim();
+    if (data.description !== undefined) data.description = data.description.trim();
+
+    if (hasOwn(payload, 'slug') || hasOwn(payload, 'name')) {
+      data.slug = await this.#buildUniqueSlug(
+        payload.slug || payload.name || current.name,
+        current._id
+      );
     }
-    if (updateData.name) updateData.name = updateData.name.trim();
-    if (updateData.description) updateData.description = updateData.description.trim();
-    const product = await productRepository.updateById(id, updateData);
-    return validateProduct(await this.#withImages(product));
+
+    try {
+      const product = await productRepository.updateById(id, data);
+      return requireProduct(await this.#withImages(product));
+    } catch (error) {
+      this.#handleDuplicateSlug(error);
+      throw error;
+    }
   }
 
   async softDelete(id) {
-    validateId(id);
-    const product = await productRepository.softDeleteById(id);
-    return validateProduct(await this.#withImages(product));
+    this.#validateId(id);
+    requireProduct(await productRepository.getById(id));
+    await this.#assertNoVariants(id);
+
+    const deletedAt = new Date();
+    const product = await productRepository.softDeleteById(id, deletedAt);
+
+    requireProduct(product);
+    await imageRepository.softDeleteByEntity('Product', id, deletedAt);
+
+    return this.#withImages(product);
   }
 
   async updateIsActive(id, isActive) {
-    validateId(id);
-    if (typeof isActive !== 'boolean') throw new AppError('isActive debe ser booleano',
-      400,
-      'VALIDATION_ERROR');
-    const product = await productRepository.updateIsActiveById(id, isActive);
-    return validateProduct(await this.#withImages(product));
+    this.#validateId(id);
+
+    if (typeof isActive !== 'boolean') {
+      throw new AppError(
+        'isActive debe ser booleano',
+        400,
+        'VALIDATION_ERROR'
+      );
+    }
+
+    const current = requireProduct(await productRepository.getById(id));
+
+    if (!isActive) {
+      await this.#assertNoVariants(id);
+    } else {
+      await this.#ensureValidRelations({
+        category: this.#relationId(current.category),
+        seller: this.#relationId(current.seller),
+        location: this.#relationId(current.location)
+      });
+    }
+
+    return requireProduct(
+      await this.#withImages(
+        await productRepository.updateIsActiveById(id, isActive)
+      )
+    );
   }
 
   async changeStatus(id, status) {
-    validateId(id);
-    if (
-      !ALLOWED_STATUSES.includes(status)
-    ) {
-      throw new AppError('status debe ser available, reserved, sold o draft',
+    this.#validateId(id);
+
+    if (!ALLOWED_STATUSES.includes(status)) {
+      throw new AppError(
+        'status debe ser available, reserved, sold o draft',
         400,
-        'VALIDATION_ERROR');
+        'VALIDATION_ERROR'
+      );
     }
-    const product = await productRepository.updateStatusById(id, status);
-    return validateProduct(await this.#withImages(product));
+
+    return requireProduct(
+      await this.#withImages(
+        await productRepository.updateStatusById(id, status)
+      )
+    );
   }
 
   async restoreDelete(id) {
-    validateId(id);
+    this.#validateId(id);
+
+    const deletedProduct = requireProduct(
+      await productRepository.getDeletedById(id)
+    );
+
+    await this.#ensureValidRelations({
+      category: this.#relationId(deletedProduct.category),
+      seller: this.#relationId(deletedProduct.seller),
+      location: this.#relationId(deletedProduct.location)
+    });
+
     const product = await productRepository.restoreDeleteById(id);
-    return validateProduct(await this.#withImages(product));
+
+    requireProduct(product);
+    await imageRepository.restoreByEntity(
+      'Product',
+      id,
+      deletedProduct.deletedAt
+    );
+
+    return this.#withImages(product);
+  }
+
+  async #assertNoVariants(productId) {
+    const hasVariants = await Variant.exists({
+      product: productId,
+      deletedAt: null
+    });
+
+    if (hasVariants) {
+      throw new AppError(
+        'No se puede eliminar el producto porque tiene variantes asociadas. Elimina primero sus variantes.',
+        409,
+        'REFERENCE_CONFLICT'
+      );
+    }
+  }
+
+  async #ensureValidRelations(payload) {
+    const relations = [
+      {
+        field: 'category',
+        Model: Category,
+        label: 'categoría'
+      },
+      {
+        field: 'location',
+        Model: Location,
+        label: 'ubicación'
+      }
+    ];
+
+    for (const relation of relations) {
+      const { field, Model, label } = relation;
+
+      if (!hasOwn(payload, field)) continue;
+
+      if (!mongoose.isObjectIdOrHexString(payload[field])) {
+        throw new AppError(
+          `${field} debe ser un MongoId válido`,
+          400,
+          'INVALID_ID'
+        );
+      }
+
+      const exists = await Model.exists({
+        _id: payload[field],
+        deletedAt: null,
+        isActive: { $ne: false }
+      });
+
+      if (!exists) {
+        throw new AppError(
+          `La ${label} asociada no existe o está inactiva`,
+          404,
+          'RELATED_ENTITY_NOT_FOUND'
+        );
+      }
+    }
+
+    if (hasOwn(payload, 'seller')) {
+      if (!mongoose.isObjectIdOrHexString(payload.seller)) {
+        throw new AppError(
+          'seller debe ser un MongoId válido',
+          400,
+          'INVALID_ID'
+        );
+      }
+
+      const seller = await Seller.findOne({
+        _id: payload.seller,
+        deletedAt: null,
+        isActive: { $ne: false }
+      }).select('user');
+
+      if (!seller) {
+        throw new AppError(
+          'El vendedor asociado no existe o está inactivo',
+          404,
+          'RELATED_ENTITY_NOT_FOUND'
+        );
+      }
+
+      const user = await User.findOne({
+        _id: seller.user,
+        deletedAt: null,
+        isActive: { $ne: false },
+        status: 'active'
+      }).populate('role', 'name isActive deletedAt');
+
+      if (
+        !user ||
+        !user.role ||
+        user.role.name !== 'seller' ||
+        user.role.isActive === false ||
+        user.role.deletedAt
+      ) {
+        throw new AppError(
+          'El usuario asociado al vendedor debe tener el rol seller activo',
+          409,
+          'INVALID_SELLER_RELATION'
+        );
+      }
+    }
+  }
+
+  #validateId(id) {
+    if (!mongoose.isObjectIdOrHexString(id)) {
+      throw new AppError(
+        'ID de producto inválido',
+        400,
+        'INVALID_ID'
+      );
+    }
   }
 
   #validatePayload(payload, required) {
     if (
       !payload ||
       typeof payload !== 'object' ||
-      Array.isArray(payload)
-    ) {
-      throw new AppError('El payload debe ser un objeto',
-        400,
-        'VALIDATION_ERROR');
-    }
-    const fields = Object.keys(payload);
-    if (
-      !fields.length
+      Array.isArray(payload) ||
+      !Object.keys(payload).length
     ) {
       throw new AppError(
-        required
-          ? 'No se pueden enviar datos vacíos para crear un producto'
-          : 'Debes enviar al menos un campo para actualizar',
+        'Debes enviar un objeto con datos',
         400,
         'VALIDATION_ERROR'
       );
     }
-    const unknown = fields.filter((field) => !ALLOWED_FIELDS.includes(field));
-    if (unknown.length) throw new AppError(`Campos no permitidos: ${unknown.join(', ')}`,
-      400,
-      'VALIDATION_ERROR');
 
-    if (
-      required
-    ) {
-      for (const field of ['name',
+    const unknown = Object.keys(payload).filter(
+      (field) => !ALLOWED_FIELDS.includes(field)
+    );
+
+    if (unknown.length) {
+      throw new AppError(
+        `Campos no permitidos: ${unknown.join(', ')}`,
+        400,
+        'VALIDATION_ERROR'
+      );
+    }
+
+    if (required) {
+      for (const field of [
+        'name',
         'description',
         'category',
         'seller',
-        'location']) {
-        if (!hasOwn(payload, field)) throw new AppError(`${field} es obligatorio`,
-          400,
-          'VALIDATION_ERROR');
+        'location'
+      ]) {
+        if (!hasOwn(payload, field)) {
+          throw new AppError(
+            `${field} es obligatorio`,
+            400,
+            'VALIDATION_ERROR'
+          );
+        }
       }
     }
+
     if (
       hasOwn(payload, 'name') &&
       (typeof payload.name !== 'string' ||
-      payload.name.trim().length < 2 ||
-      payload.name.trim().length > 120)
+        payload.name.trim().length < 2 ||
+        payload.name.trim().length > 120)
     ) {
-      throw new AppError('name debe tener entre 2 y 120 caracteres',
+      throw new AppError(
+        'name debe tener entre 2 y 120 caracteres',
         400,
-        'VALIDATION_ERROR');
+        'VALIDATION_ERROR'
+      );
     }
+
     if (
       hasOwn(payload, 'description') &&
       (typeof payload.description !== 'string' ||
-      payload.description.trim().length < 5 ||
-      payload.description.trim().length > 2000)
+        payload.description.trim().length < 5 ||
+        payload.description.trim().length > 2000)
     ) {
-      throw new AppError('description debe tener entre 5 y 2000 caracteres',
+      throw new AppError(
+        'description debe tener entre 5 y 2000 caracteres',
         400,
-        'VALIDATION_ERROR');
+        'VALIDATION_ERROR'
+      );
     }
+
     if (
       hasOwn(payload, 'slug') &&
       (typeof payload.slug !== 'string' ||
-      !payload.slug.trim() ||
-      payload.slug.trim().length > 160)
+        !payload.slug.trim() ||
+        payload.slug.trim().length > 160)
     ) {
-      throw new AppError('slug debe ser texto y no puede estar vacío',
+      throw new AppError(
+        'slug debe tener entre 1 y 160 caracteres',
         400,
-        'VALIDATION_ERROR');
+        'VALIDATION_ERROR'
+      );
     }
+
     if (
       hasOwn(payload, 'status') &&
       !ALLOWED_STATUSES.includes(payload.status)
     ) {
-      throw new AppError('status debe ser available, reserved, sold o draft',
+      throw new AppError(
+        'status no es válido',
         400,
-        'VALIDATION_ERROR');
+        'VALIDATION_ERROR'
+      );
     }
   }
 
-  async #ensureValidRelations(payload) {
-    for (const { field, Model, label } of RELATIONS) {
-      if (!hasOwn(payload, field)) continue;
-      const id = payload[field];
-      if (
-        typeof id !== 'string' ||
-        !/^[a-fA-F0-9]{24}$/.test(id)
-      ) {
-        throw new AppError(`${field} debe ser un MongoId válido`,
-          400,
-          'INVALID_ID');
-      }
-
-      if (
-        field === 'seller'
-      ) {
-        const seller = await Seller.findOne({
-          _id: id,
-          deletedAt: null,
-          isActive: true
-        }).select('user');
-        if (!seller) throw new AppError('El vendedor asociado no existe o está inactivo',
-          404,
-          'NOT_FOUND');
-        const user = await User.findOne({
-          _id: seller.user,
-          deletedAt: null,
-          isActive: true,
-          status: 'active'
-        }).populate('role', 'name isActive deletedAt');
-        if (
-          !user ||
-          !user.role ||
-          user.role.name !== 'seller' ||
-          !user.role.isActive ||
-          user.role.deletedAt
-        ) {
-          throw new AppError('El usuario asociado al vendedor debe tener el rol seller activo',
-            403,
-            'INVALID_ROLE');
-        }
-      } else {
-        const exists = await Model.exists({
-          _id: id,
-          deletedAt: null,
-          isActive: true
-        });
-        if (!exists) throw new AppError(`La ${label} asociada no existe o está inactiva`,
-          404,
-          'NOT_FOUND');
-      }
-    }
+  #relationId(value) {
+    if (!value) return null;
+    return String(value._id || value);
   }
 
   async #buildUniqueSlug(value, excludeId) {
     const baseSlug = generateSlug(String(value || '').trim());
-    if (!baseSlug) throw new AppError('No se pudo generar un slug válido a partir del nombre',
-      400,
-      'VALIDATION_ERROR');
 
-    let candidate = baseSlug;
-    let suffix = 1;
-    while (await productRepository.slugExists(candidate, excludeId)) {
-      candidate = `${baseSlug}-${suffix++}`;
+    if (!baseSlug) {
+      throw new AppError(
+        'No se pudo generar un slug válido a partir del nombre',
+        400,
+        'VALIDATION_ERROR'
+      );
     }
+
+    let candidate = baseSlug.slice(0, 160);
+    let suffix = 1;
+
+    while (await productRepository.slugExists(candidate, excludeId)) {
+      const suffixText = `-${suffix++}`;
+      candidate = `${baseSlug.slice(0, 160 - suffixText.length)}${suffixText}`;
+
+      if (suffix > 10000) {
+        throw new AppError(
+          'No se pudo generar un slug único',
+          409,
+          'SLUG_GENERATION_ERROR'
+        );
+      }
+    }
+
     return candidate;
+  }
+
+  #handleDuplicateSlug(error) {
+    if (
+      error?.code === 11000 &&
+      (error.keyPattern?.slug || error.keyValue?.slug)
+    ) {
+      throw new AppError(
+        'Ya existe un producto con ese slug.',
+        409,
+        'DUPLICATE_SLUG'
+      );
+    }
   }
 }
 

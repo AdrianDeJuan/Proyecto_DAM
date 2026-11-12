@@ -15,11 +15,28 @@ class UserRepository {
     return this.#populate(User.find({ deletedAt: { $type: 'date' } }).sort({ deletedAt: -1 })).lean();
   }
 
+  async getDeletedById(id) {
+    return this.#populate(User.findOne({
+      _id: id,
+      deletedAt: { $type: 'date' }
+    })).lean();
+  }
+
   async getById(id) {
     return this.#populate(User.findOne({
       _id: id,
       deletedAt: null
     })).lean();
+  }
+
+  async emailExists(email, excludeId) {
+    const filter = { email: email.trim().toLowerCase() };
+
+    if (excludeId) {
+      filter._id = { $ne: excludeId };
+    }
+
+    return Boolean(await User.exists(filter));
   }
 
   async getByEmail(email) {
@@ -48,13 +65,13 @@ class UserRepository {
     )).lean();
   }
 
-  async softDeleteById(id) {
+  async softDeleteById(id, deletedAt = new Date()) {
     return this.#populate(User.findOneAndUpdate(
       {
         _id: id,
         deletedAt: null
       },
-      { $set: { deletedAt: new Date() } },
+      { $set: { deletedAt } },
       { new: true }
     )).lean();
   }

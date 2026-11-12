@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import ErrorMessage from '../../components/ErrorMessage';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import Skeleton from '../../components/Skeleton';
 import ProductForm from '../../features/products/components/forms/ProductForm';
@@ -53,15 +54,9 @@ export default function Edit() {
     !product
   ) {
     return (
-      <div
-        className="alert error"
-        role="alert">
-        <span>
-          {formError || error || 'Producto no encontrado.'}
-        </span>
-
+      <ErrorMessage message={formError || error || 'Producto no encontrado.'}>
         <Link to={ROUTES.products}>Volver a productos</Link>
-      </div>
+      </ErrorMessage>
     );
   }
 
@@ -81,9 +76,7 @@ export default function Edit() {
         </div>
       </div>
 
-      {(formError || error) && <div
-        className="alert error"
-        role="alert">{formError || error}</div>}
+      <ErrorMessage message={formError || error} />
 
       <ProductForm
 

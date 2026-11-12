@@ -9,11 +9,28 @@ class RoleRepository {
     return Role.find({ deletedAt: { $type: 'date' } }).sort({ deletedAt: -1 }).lean();
   }
 
+  async getDeletedById(id) {
+    return Role.findOne({
+      _id: id,
+      deletedAt: { $type: 'date' }
+    }).lean();
+  }
+
   async getById(id) {
     return Role.findOne({
       _id: id,
       deletedAt: null
     }).lean();
+  }
+
+  async nameExists(name, excludeId) {
+    const filter = { name: name.trim().toLowerCase() };
+
+    if (excludeId) {
+      filter._id = { $ne: excludeId };
+    }
+
+    return Boolean(await Role.exists(filter));
   }
 
   async getByName(name) {
@@ -39,12 +56,12 @@ class RoleRepository {
       }).lean();
   }
 
-  async softDeleteById(id) {
+  async softDeleteById(id, deletedAt = new Date()) {
     return Role.findOneAndUpdate({
       _id: id,
       deletedAt: null
     },
-      { $set: { deletedAt: new Date() } },
+      { $set: { deletedAt } },
       { new: true }).lean();
   }
 

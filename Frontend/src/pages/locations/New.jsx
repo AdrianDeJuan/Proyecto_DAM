@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import ErrorMessage from '../../components/ErrorMessage';
 import { Link, useNavigate } from 'react-router-dom';
 import LocationForm from '../../features/locations/components/forms/LocationForm';
 import { useLocations } from '../../hooks/useLocations';
@@ -33,7 +34,7 @@ export default function New() {
       <p className="muted">Gestiona ciudades, calles y puntos de encuentro.</p>
     </div></div>
 
-    {(formError || error) && <div className="alert error">{formError || error}</div>}
+    <ErrorMessage message={formError || error} />
 
     <LocationForm
       onSubmit={handleSubmit}

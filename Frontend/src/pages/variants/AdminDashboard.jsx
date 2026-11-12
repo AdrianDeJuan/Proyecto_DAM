@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import ErrorMessage from '../../components/ErrorMessage';
 import { Link } from 'react-router-dom';
 import Skeleton from '../../components/Skeleton';
 import { useVariants } from '../../hooks/useVariants';
@@ -144,9 +145,7 @@ export default function AdminDashboard() {
         onClick={() => setFeedback('')}>×</button>
     </div>}
 
-    {error && <div
-      className="alert error"
-      role="alert">{error}</div>}
+    <ErrorMessage message={error} />
 
     <div className="entity-list-toolbar">
       <div className="entity-list-tabs">

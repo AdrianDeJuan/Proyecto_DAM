@@ -1,4 +1,5 @@
 import { useEffect } from 'react';
+import ErrorMessage from '../../components/ErrorMessage';
 import { Link } from 'react-router-dom';
 import Skeleton from '../../components/Skeleton';
 import { useLocations } from '../../hooks/useLocations';
@@ -27,7 +28,7 @@ export default function List() {
         to={ROUTES.locationNew}>＋ Nueva ubicación</Link>
     </div>
 
-    {error && <div className="alert error">{error}</div>}
+    <ErrorMessage message={error} />
 
     {loading ?
       <Skeleton

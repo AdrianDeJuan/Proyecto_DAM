@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import ErrorMessage from '../../components/ErrorMessage';
 import { Link, useNavigate } from 'react-router-dom';
 import RoleForm from '../../features/roles/components/forms/RoleForm';
 import { useRoles } from '../../hooks/useRoles';
@@ -33,7 +34,7 @@ export default function New() {
       <p className="muted">Gestiona los roles y permisos disponibles.</p>
     </div></div>
 
-    {(formError || error) && <div className="alert error">{formError || error}</div>}
+    <ErrorMessage message={formError || error} />
 
     <RoleForm
       onSubmit={handleSubmit}

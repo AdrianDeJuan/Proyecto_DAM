@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import ErrorMessage from '../../components/ErrorMessage';
 import { Link, useNavigate } from 'react-router-dom';
 import Skeleton from '../../components/Skeleton';
 import SellerForm from '../../features/sellers/components/forms/SellerForm';
@@ -42,7 +43,7 @@ export default function New() {
       <p className="muted">Gestiona perfiles de vendedor asociados a usuarios con rol seller.</p>
     </div></div>
 
-    {(formError || error) && <div className="alert error">{formError || error}</div>}
+    <ErrorMessage message={formError || error} />
 
     {optionsLoading ? <Skeleton
       variant="form"

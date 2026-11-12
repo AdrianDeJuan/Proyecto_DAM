@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import ErrorMessage from '../../components/ErrorMessage';
 import { Link, useNavigate } from 'react-router-dom';
 import Skeleton from '../../components/Skeleton';
 import ProductForm from '../../features/products/components/forms/ProductForm';
@@ -63,9 +64,7 @@ export default function New() {
         </button>
       </div>
 
-      {(formError || error) && <div
-        className="alert error"
-        role="alert">{formError || error}</div>}
+      <ErrorMessage message={formError || error} />
 
       {optionsLoading ?
         (
@@ -74,11 +73,7 @@ export default function New() {
             count={7} />
         ) :
         categories.length === 0 || sellers.length === 0 || locations.length === 0 ? (
-          <div
-            className="alert error"
-            role="alert">
-            Para crear un producto necesitas al menos una categoría, un vendedor y una ubicación activos.
-          </div>
+          <ErrorMessage message="Para crear un producto necesitas al menos una categoría, un vendedor y una ubicación activos." />
         ) : (
           <ProductForm
 

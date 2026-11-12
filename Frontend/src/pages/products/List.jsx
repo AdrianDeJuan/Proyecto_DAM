@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import ErrorMessage from '../../components/ErrorMessage';
 import { Link } from 'react-router-dom';
 import Skeleton from '../../components/Skeleton';
 import ProductCard from '../../features/products/components/cards/ProductCard';
@@ -50,13 +51,9 @@ export default function List() {
           to={ROUTES.productNew}>+ Nuevo producto</Link>
       </div>
 
-      {actionError && <div
-        className="alert error"
-        role="alert">{actionError}</div>}
+      <ErrorMessage message={actionError} />
 
-      {error && <div
-        className="alert error"
-        role="alert">{error}</div>}
+      <ErrorMessage message={error} />
 
       {loading ?
         (

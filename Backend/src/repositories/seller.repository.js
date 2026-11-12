@@ -26,6 +26,13 @@ class SellerRepository {
     return this.#populate(Seller.find({ deletedAt: { $type: 'date' } }).sort({ deletedAt: -1 })).lean();
   }
 
+  async getDeletedById(id) {
+    return this.#populate(Seller.findOne({
+      _id: id,
+      deletedAt: { $type: 'date' }
+    })).lean();
+  }
+
   async getById(id) {
     return this.#populate(Seller.findOne({
       _id: id,
@@ -59,13 +66,13 @@ class SellerRepository {
     )).lean();
   }
 
-  async softDeleteById(id) {
+  async softDeleteById(id, deletedAt = new Date()) {
     return this.#populate(Seller.findOneAndUpdate(
       {
         _id: id,
         deletedAt: null
       },
-      { $set: { deletedAt: new Date() } },
+      { $set: { deletedAt } },
       { new: true }
     )).lean();
   }

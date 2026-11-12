@@ -15,6 +15,13 @@ class CategoryRepository {
       .lean();
   }
 
+  async getDeletedById(id) {
+    return Category.findOne({
+      _id: id,
+      deletedAt: { $type: 'date' }
+    }).lean();
+  }
+
   async getById(id) {
     return Category.findOne({
       _id: id,
@@ -48,13 +55,13 @@ class CategoryRepository {
     ).lean();
   }
 
-  async softDeleteById(id) {
+  async softDeleteById(id, deletedAt = new Date()) {
     return Category.findOneAndUpdate(
       {
         _id: id,
         deletedAt: null
       },
-      { $set: { deletedAt: new Date() } },
+      { $set: { deletedAt } },
       { new: true }
     ).lean();
   }
@@ -85,6 +92,16 @@ class CategoryRepository {
         runValidators: true
       }
     ).lean();
+  }
+
+  async nameExists(name, excludeId) {
+    const filter = { name };
+
+    if (excludeId) {
+      filter._id = { $ne: excludeId };
+    }
+
+    return Boolean(await Category.exists(filter));
   }
 
   async slugExists(slug, excludeId) {

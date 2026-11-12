@@ -1,157 +1,283 @@
 const mongoose = require('mongoose');
 const locationRepository = require('../repositories/location.repository');
 const imageRepository = require('../repositories/image.repository');
+const { Product } = require('../models/product.model');
+const User = require('../models/user.model');
 const AppError = require('../utils/app-error');
 
 const validateId = (id) => {
-  if (!mongoose.isObjectIdOrHexString(id)) throw new AppError('ID de ubicación inválido',
-    400,
-    'INVALID_ID');
+  if (!mongoose.isObjectIdOrHexString(id)) {
+    throw new AppError(
+      'ID de ubicación inválido',
+      400,
+      'INVALID_ID'
+    );
+  }
 };
-const requireLocation = (value) => {
-  if (!value) throw new AppError('Ubicación no encontrada',
-    404,
-    'NOT_FOUND');
-  return value;
+
+const requireLocation = (location) => {
+  if (!location) {
+    throw new AppError(
+      'Ubicación no encontrada',
+      404,
+      'NOT_FOUND'
+    );
+  }
+
+  return location;
 };
 
 class LocationService {
-  async #withImages(entities) {
-    const entityList = Array.isArray(entities)
-      ? entities
-      : entities
-        ? [entities]
+  async #withImages(locations) {
+    const locationList = Array.isArray(locations)
+      ? locations
+      : locations
+        ? [locations]
         : [];
 
-    if (!entityList.length) {
-      return Array.isArray(entities) ? [] : null;
+    if (!locationList.length) {
+      return Array.isArray(locations) ? [] : null;
     }
 
     const images = await imageRepository.getByEntityIds(
       'Location',
-      entityList.map((entity) => entity._id)
+      locationList.map((location) => location._id)
     );
-    const imagesByEntity = new Map();
+    const imagesByLocation = new Map();
 
     images.forEach((image) => {
-      const entityId = String(image.entityId);
-      const currentImages = imagesByEntity.get(entityId) || [];
+      const locationId = String(image.entityId);
+      const currentImages = imagesByLocation.get(locationId) || [];
 
       currentImages.push(image);
-      imagesByEntity.set(entityId, currentImages);
+      imagesByLocation.set(locationId, currentImages);
     });
 
-    const entitiesWithImages = entityList.map((entity) => ({
-      ...entity,
-      images: imagesByEntity.get(String(entity._id)) || []
+    const locationsWithImages = locationList.map((location) => ({
+      ...location,
+      images: imagesByLocation.get(String(location._id)) || []
     }));
 
-    return Array.isArray(entities)
-      ? entitiesWithImages
-      : entitiesWithImages[0];
+    return Array.isArray(locations)
+      ? locationsWithImages
+      : locationsWithImages[0];
   }
 
   async getAll() {
     return this.#withImages(await locationRepository.getAll());
   }
+
   async getDeleted() {
     return this.#withImages(await locationRepository.getDeleted());
   }
+
   async getById(id) {
     validateId(id);
+
     const location = await locationRepository.getById(id);
+
     return requireLocation(await this.#withImages(location));
   }
+
   async create(payload) {
     this.#validatePayload(payload, true);
+
     const data = {
       ...payload,
-      city: payload.city.trim()
+      city: payload.city.trim(),
+      street: payload.street?.trim() || '',
+      postalCode: payload.postalCode?.trim() || ''
     };
-    if (data.street !== undefined) data.street = data.street.trim();
+
     const location = await locationRepository.create(data);
+
     return this.#withImages(location);
   }
+
   async update(id, payload) {
     validateId(id);
     this.#validatePayload(payload, false);
+
+    requireLocation(await locationRepository.getById(id));
+
+    if (payload.isActive === false) {
+      await this.#assertNoReferences(id);
+    }
+
     const data = { ...payload };
-    if (data.city) data.city = data.city.trim();
+
+    if (data.city !== undefined) data.city = data.city.trim();
     if (data.street !== undefined) data.street = data.street.trim();
+    if (data.postalCode !== undefined) data.postalCode = data.postalCode.trim();
+
     const location = await locationRepository.updateById(id, data);
+
     return requireLocation(await this.#withImages(location));
   }
+
   async softDelete(id) {
     validateId(id);
-    const location = await locationRepository.softDeleteById(id);
-    return requireLocation(await this.#withImages(location));
+    requireLocation(await locationRepository.getById(id));
+    await this.#assertNoReferences(id);
+
+    const deletedAt = new Date();
+    const location = await locationRepository.softDeleteById(id, deletedAt);
+
+    requireLocation(location);
+    await imageRepository.softDeleteByEntity('Location', id, deletedAt);
+
+    return this.#withImages(location);
   }
+
   async restoreDelete(id) {
     validateId(id);
+
+    const deletedLocation = requireLocation(
+      await locationRepository.getDeletedById(id)
+    );
     const location = await locationRepository.restoreDeleteById(id);
-    return requireLocation(await this.#withImages(location));
+
+    requireLocation(location);
+    await imageRepository.restoreByEntity(
+      'Location',
+      id,
+      deletedLocation.deletedAt
+    );
+
+    return this.#withImages(location);
   }
-  async updateIsActive(id, value) {
+
+  async updateIsActive(id, isActive) {
     validateId(id);
-    if (typeof value !== 'boolean') throw new AppError('isActive debe ser booleano',
-      400,
-      'VALIDATION_ERROR');
-    const location = await locationRepository.updateIsActiveById(id, value);
+
+    if (typeof isActive !== 'boolean') {
+      throw new AppError(
+        'isActive debe ser booleano',
+        400,
+        'VALIDATION_ERROR'
+      );
+    }
+
+    if (!isActive) {
+      requireLocation(await locationRepository.getById(id));
+      await this.#assertNoReferences(id);
+    }
+
+    const location = await locationRepository.updateIsActiveById(id, isActive);
+
     return requireLocation(await this.#withImages(location));
   }
+
+  async #assertNoReferences(locationId) {
+    const [hasProducts, hasUsers] = await Promise.all([
+      Product.exists({
+        location: locationId,
+        deletedAt: null
+      }),
+      User.exists({
+        location: locationId,
+        deletedAt: null
+      })
+    ]);
+
+    if (hasProducts || hasUsers) {
+      throw new AppError(
+        'No se puede eliminar o desactivar la ubicación porque está asociada a productos o usuarios.',
+        409,
+        'REFERENCE_CONFLICT'
+      );
+    }
+  }
+
   #validatePayload(payload, required) {
     if (
       !payload ||
       typeof payload !== 'object' ||
       Array.isArray(payload) ||
       !Object.keys(payload).length
-    )
-      throw new AppError('Debes enviar un objeto con datos',
-      400,
-      'VALIDATION_ERROR');
-    const allowed = ['city',
+    ) {
+      throw new AppError(
+        'Debes enviar un objeto con datos',
+        400,
+        'VALIDATION_ERROR'
+      );
+    }
+
+    const allowed = [
+      'city',
       'street',
       'postalCode',
-      'isActive'];
-    const unknown = Object.keys(payload).filter((key) => !allowed.includes(key));
-    if (unknown.length) throw new AppError(`Campos no permitidos: ${unknown.join(', ')}`,
-      400,
-      'VALIDATION_ERROR');
+      'isActive'
+    ];
+    const unknown = Object.keys(payload).filter(
+      (field) => !allowed.includes(field)
+    );
+
+    if (unknown.length) {
+      throw new AppError(
+        `Campos no permitidos: ${unknown.join(', ')}`,
+        400,
+        'VALIDATION_ERROR'
+      );
+    }
+
     if (
       required &&
-      (typeof payload.city !== 'string' ||
-      !payload.city.trim())
-    )
-      throw new AppError('city es obligatorio',
-      400,
-      'VALIDATION_ERROR');
+      (typeof payload.city !== 'string' || !payload.city.trim())
+    ) {
+      throw new AppError(
+        'city es obligatorio',
+        400,
+        'VALIDATION_ERROR'
+      );
+    }
+
     if (
       payload.city !== undefined &&
       (typeof payload.city !== 'string' ||
-      !payload.city.trim())
-    )
-      throw new AppError('city debe ser texto no vacío',
-      400,
-      'VALIDATION_ERROR');
-    for (const field of ['street', 'postalCode']) {
-      if (
-        payload[field] !== undefined &&
-        typeof payload[field] !== 'string'
-      ) {
-        throw new AppError(
-          `${field} debe ser texto`,
-          400,
-          'VALIDATION_ERROR'
-        );
-      }
+        !payload.city.trim() ||
+        payload.city.trim().length > 120)
+    ) {
+      throw new AppError(
+        'city debe tener entre 1 y 120 caracteres',
+        400,
+        'VALIDATION_ERROR'
+      );
     }
+
+    if (
+      payload.street !== undefined &&
+      (typeof payload.street !== 'string' || payload.street.length > 200)
+    ) {
+      throw new AppError(
+        'street debe ser texto y no superar 200 caracteres',
+        400,
+        'VALIDATION_ERROR'
+      );
+    }
+
+    if (
+      payload.postalCode !== undefined &&
+      (typeof payload.postalCode !== 'string' || payload.postalCode.length > 20)
+    ) {
+      throw new AppError(
+        'postalCode debe ser texto y no superar 20 caracteres',
+        400,
+        'VALIDATION_ERROR'
+      );
+    }
+
     if (
       payload.isActive !== undefined &&
       typeof payload.isActive !== 'boolean'
-    )
-      throw new AppError('isActive debe ser booleano',
-      400,
-      'VALIDATION_ERROR');
+    ) {
+      throw new AppError(
+        'isActive debe ser booleano',
+        400,
+        'VALIDATION_ERROR'
+      );
+    }
   }
 }
+
 module.exports = new LocationService();

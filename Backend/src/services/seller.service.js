@@ -2,63 +2,241 @@ const mongoose = require('mongoose');
 const Seller = require('../models/seller.model');
 const User = require('../models/user.model');
 require('../models/role.model');
+require('../models/location.model');
+const { Product } = require('../models/product.model');
 const sellerRepository = require('../repositories/seller.repository');
+const imageRepository = require('../repositories/image.repository');
 const AppError = require('../utils/app-error');
 
 const validateId = (id) => {
-  if (!mongoose.isObjectIdOrHexString(id)) throw new AppError('ID de vendedor inválido',
-    400,
-    'INVALID_ID');
+  if (!mongoose.isObjectIdOrHexString(id)) {
+    throw new AppError(
+      'ID de vendedor inválido',
+      400,
+      'INVALID_ID'
+    );
+  }
 };
-const requireSeller = (value) => {
-  if (!value) throw new AppError('Vendedor no encontrado',
-    404,
-    'NOT_FOUND');
-  return value;
+
+const requireSeller = (seller) => {
+  if (!seller) {
+    throw new AppError(
+      'Vendedor no encontrado',
+      404,
+      'NOT_FOUND'
+    );
+  }
+
+  return seller;
 };
 
 class SellerService {
   getAll() {
     return sellerRepository.getAll();
   }
+
   getDeleted() {
     return sellerRepository.getDeleted();
   }
+
   async getById(id) {
     validateId(id);
     return requireSeller(await sellerRepository.getById(id));
   }
+
   async getByUserId(userId) {
-    if (!mongoose.isObjectIdOrHexString(userId)) throw new AppError('ID de usuario inválido',
-      400,
-      'INVALID_ID');
+    if (!mongoose.isObjectIdOrHexString(userId)) {
+      throw new AppError(
+        'ID de usuario inválido',
+        400,
+        'INVALID_ID'
+      );
+    }
     return requireSeller(await sellerRepository.getByUserId(userId));
   }
+
   async create(payload) {
     this.#validatePayload(payload, true);
     await this.#checkUser(payload.user);
-    return sellerRepository.create(payload);
+
+    const data = this.#normalizePayload(payload);
+
+    try {
+      return await sellerRepository.create(data);
+    } catch (error) {
+      this.#handleDuplicateError(error);
+      throw error;
+    }
   }
+
   async update(id, payload) {
     validateId(id);
     this.#validatePayload(payload, false);
-    if (payload.user !== undefined) await this.#checkUser(payload.user, id);
-    return requireSeller(await sellerRepository.updateById(id, payload));
+
+    const current = requireSeller(await sellerRepository.getById(id));
+
+    const currentUserId = String(current.user?._id || current.user);
+    const nextUserId = payload.user !== undefined
+      ? payload.user
+      : currentUserId;
+
+    if (nextUserId !== currentUserId) {
+      await this.#assertNoProducts(id);
+    }
+
+    await this.#checkUser(nextUserId, id);
+
+    if (payload.isActive === false) {
+      await this.#assertNoProducts(id);
+    }
+
+    const data = this.#normalizePayload(payload);
+
+    try {
+      return requireSeller(await sellerRepository.updateById(id, data));
+    } catch (error) {
+      this.#handleDuplicateError(error);
+      throw error;
+    }
   }
+
   async softDelete(id) {
     validateId(id);
-    return requireSeller(await sellerRepository.softDeleteById(id));
+    requireSeller(await sellerRepository.getById(id));
+    await this.#assertNoProducts(id);
+
+    const deletedAt = new Date();
+    const seller = await sellerRepository.softDeleteById(id, deletedAt);
+
+    requireSeller(seller);
+    await imageRepository.softDeleteByEntity('Seller', id, deletedAt);
+
+    return seller;
   }
+
   async restoreDelete(id) {
     validateId(id);
-    return requireSeller(await sellerRepository.restoreDeleteById(id));
+
+    const deletedSeller = requireSeller(
+      await sellerRepository.getDeletedById(id)
+    );
+    await this.#checkUser(
+      String(deletedSeller.user?._id || deletedSeller.user),
+      id
+    );
+
+    const seller = await sellerRepository.restoreDeleteById(id);
+
+    requireSeller(seller);
+    await imageRepository.restoreByEntity(
+      'Seller',
+      id,
+      deletedSeller.deletedAt
+    );
+
+    return seller;
   }
-  async updateIsActive(id, value) {
+
+  async updateIsActive(id, isActive) {
     validateId(id);
-    if (typeof value !== 'boolean') throw new AppError('isActive debe ser booleano',
-      400,
-      'VALIDATION_ERROR');
-    return requireSeller(await sellerRepository.updateIsActiveById(id, value));
+
+    if (typeof isActive !== 'boolean') {
+      throw new AppError(
+        'isActive debe ser booleano',
+        400,
+        'VALIDATION_ERROR'
+      );
+    }
+
+    const current = requireSeller(await sellerRepository.getById(id));
+
+    if (!isActive) {
+      await this.#assertNoProducts(id);
+    } else {
+      await this.#checkUser(
+        String(current.user?._id || current.user),
+        id
+      );
+    }
+
+    return requireSeller(
+      await sellerRepository.updateIsActiveById(id, isActive)
+    );
+  }
+
+  #normalizePayload(payload) {
+    const data = { ...payload };
+
+    if (typeof data.displayName === 'string') {
+      data.displayName = data.displayName.trim() || null;
+    }
+    if (data.bio !== undefined) data.bio = data.bio.trim();
+
+    return data;
+  }
+
+  async #checkUser(id, excludeSellerId) {
+    if (!mongoose.isObjectIdOrHexString(id)) {
+      throw new AppError(
+        'user debe ser un MongoId válido',
+        400,
+        'INVALID_ID'
+      );
+    }
+
+    const user = await User.findOne({
+      _id: id,
+      deletedAt: null,
+      isActive: { $ne: false },
+      status: 'active'
+    }).populate('role', 'name isActive deletedAt');
+
+    if (!user) {
+      throw new AppError(
+        'El usuario no existe o está inactivo',
+        404,
+        'RELATED_ENTITY_NOT_FOUND'
+      );
+    }
+
+    if (
+      !user.role ||
+      user.role.name !== 'seller' ||
+      user.role.isActive === false ||
+      user.role.deletedAt
+    ) {
+      throw new AppError(
+        'El usuario debe tener el rol seller activo',
+        400,
+        'INVALID_ROLE'
+      );
+    }
+
+    // Seller.user es unique en MongoDB incluso para documentos en papelera.
+    const duplicateFilter = { user: id };
+
+    if (excludeSellerId) {
+      duplicateFilter._id = { $ne: excludeSellerId };
+    }
+
+    if (await Seller.exists(duplicateFilter)) {
+      throw this.#duplicateUserError();
+    }
+  }
+
+  async #assertNoProducts(sellerId) {
+    const hasProducts = await Product.exists({
+      seller: sellerId,
+      deletedAt: null
+    });
+
+    if (hasProducts) {
+      throw new AppError(
+        'No se puede eliminar, desactivar o cambiar el usuario de este vendedor porque tiene productos asociados.',
+        409,
+        'REFERENCE_CONFLICT'
+      );
+    }
   }
 
   #validatePayload(payload, required) {
@@ -67,74 +245,120 @@ class SellerService {
       typeof payload !== 'object' ||
       Array.isArray(payload) ||
       !Object.keys(payload).length
-    )
-      throw new AppError('Debes enviar un objeto con datos',
-      400,
-      'VALIDATION_ERROR');
-    const allowed = ['user',
+    ) {
+      throw new AppError(
+        'Debes enviar un objeto con datos',
+        400,
+        'VALIDATION_ERROR'
+      );
+    }
+
+    const allowed = [
+      'user',
       'displayName',
       'bio',
       'trustScore',
       'trustLevel',
       'totalSales',
       'isVerified',
-      'isActive'];
-    const unknown = Object.keys(payload).filter((key) => !allowed.includes(key));
-    if (unknown.length) throw new AppError(`Campos no permitidos: ${unknown.join(', ')}`,
-      400,
-      'VALIDATION_ERROR');
-    if (required && payload.user === undefined) throw new AppError('user es obligatorio',
-      400,
-      'VALIDATION_ERROR');
+      'isActive'
+    ];
+    const unknown = Object.keys(payload).filter(
+      (field) => !allowed.includes(field)
+    );
+
+    if (unknown.length) {
+      throw new AppError(
+        `Campos no permitidos: ${unknown.join(', ')}`,
+        400,
+        'VALIDATION_ERROR'
+      );
+    }
+
+    if (required && payload.user === undefined) {
+      throw new AppError(
+        'user es obligatorio',
+        400,
+        'VALIDATION_ERROR'
+      );
+    }
+
     if (
       payload.user !== undefined &&
       !mongoose.isObjectIdOrHexString(payload.user)
-    )
-      throw new AppError('user debe ser un MongoId válido',
-      400,
-      'INVALID_ID');
+    ) {
+      throw new AppError(
+        'user debe ser un MongoId válido',
+        400,
+        'INVALID_ID'
+      );
+    }
+
     if (
       payload.displayName !== undefined &&
       payload.displayName !== null &&
-      typeof payload.displayName !== 'string'
-    )
-      throw new AppError('displayName debe ser texto',
-      400,
-      'VALIDATION_ERROR');
+      (typeof payload.displayName !== 'string' ||
+        payload.displayName.length > 120)
+    ) {
+      throw new AppError(
+        'displayName debe ser texto y no superar 120 caracteres',
+        400,
+        'VALIDATION_ERROR'
+      );
+    }
+
     if (
       payload.bio !== undefined &&
-      typeof payload.bio !== 'string'
-    )
-      throw new AppError('bio debe ser texto',
-      400,
-      'VALIDATION_ERROR');
+      (typeof payload.bio !== 'string' || payload.bio.length > 2000)
+    ) {
+      throw new AppError(
+        'bio debe ser texto y no superar 2000 caracteres',
+        400,
+        'VALIDATION_ERROR'
+      );
+    }
+
     if (
       payload.trustScore !== undefined &&
       (typeof payload.trustScore !== 'number' ||
-      payload.trustScore < 0 ||
-      payload.trustScore > 100)
-    )
-      throw new AppError('trustScore debe estar entre 0 y 100',
-      400,
-      'VALIDATION_ERROR');
+        !Number.isFinite(payload.trustScore) ||
+        payload.trustScore < 0 ||
+        payload.trustScore > 100)
+    ) {
+      throw new AppError(
+        'trustScore debe ser un número entre 0 y 100',
+        400,
+        'VALIDATION_ERROR'
+      );
+    }
+
     if (
       payload.trustLevel !== undefined &&
-      !['nuevo',
-      'verificado',
-      'vendedor_confiable',
-      'top_vendedor'].includes(payload.trustLevel)
-    )
-      throw new AppError('trustLevel no es válido',
+      ![
+        'nuevo',
+        'verificado',
+        'vendedor_confiable',
+        'top_vendedor'
+      ].includes(payload.trustLevel)
+    ) {
+      throw new AppError(
+        'trustLevel no es válido',
         400,
-        'VALIDATION_ERROR');
+        'VALIDATION_ERROR'
+      );
+    }
+
     if (
       payload.totalSales !== undefined &&
-      (!Number.isInteger(payload.totalSales) ||
-      payload.totalSales < 0)
-    )
-      throw new AppError('totalSales debe ser un entero mayor o igual que 0',
-      400,
-      'VALIDATION_ERROR');
+      (!Number.isInteger(payload.totalSales) || payload.totalSales < 0)
+    ) {
+      throw new AppError(
+        'totalSales debe ser un entero mayor o igual que 0',
+        400,
+        'VALIDATION_ERROR'
+      );
+    }
+
     for (const field of ['isVerified', 'isActive']) {
       if (
         payload[field] !== undefined &&
@@ -149,34 +373,22 @@ class SellerService {
     }
   }
 
-  async #checkUser(id, excludeSellerId) {
-    const user = await User.findOne({
-      _id: id,
-      deletedAt: null,
-      isActive: true,
-      status: 'active'
-    }).populate('role', 'name isActive deletedAt');
-    if (!user) throw new AppError('El usuario no existe o está inactivo',
-      404,
-      'NOT_FOUND');
-    if (
-      !user.role ||
-      user.role.name !== 'seller' ||
-      !user.role.isActive ||
-      user.role.deletedAt
-    )
-      throw new AppError('El usuario debe tener el rol seller activo',
-      400,
-      'INVALID_ROLE');
-    const duplicateFilter = {
-      user: id,
-      deletedAt: null
-    };
-    if (excludeSellerId) duplicateFilter._id = { $ne: excludeSellerId };
-    const alreadySeller = await Seller.exists(duplicateFilter);
-    if (alreadySeller) throw new AppError('Este usuario ya tiene un perfil de vendedor',
+  #duplicateUserError() {
+    return new AppError(
+      'Este usuario ya tiene un perfil de vendedor, incluso si está en la papelera.',
       409,
-      'DUPLICATE_SELLER');
+      'DUPLICATE_SELLER'
+    );
+  }
+
+  #handleDuplicateError(error) {
+    if (
+      error?.code === 11000 &&
+      (error.keyPattern?.user || error.keyValue?.user)
+    ) {
+      throw this.#duplicateUserError();
+    }
   }
 }
+
 module.exports = new SellerService();

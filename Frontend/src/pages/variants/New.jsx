@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import ErrorMessage from '../../components/ErrorMessage';
 import { Link, useNavigate } from 'react-router-dom';
 import Skeleton from '../../components/Skeleton';
 import VariantForm from '../../features/variants/components/forms/VariantForm';
@@ -42,7 +43,7 @@ export default function New() {
       <p className="muted">Gestiona SKU, precio, stock y estado de cada variante.</p>
     </div></div>
 
-    {(formError || error) && <div className="alert error">{formError || error}</div>}
+    <ErrorMessage message={formError || error} />
 
     {optionsLoading ? <Skeleton
       variant="form"

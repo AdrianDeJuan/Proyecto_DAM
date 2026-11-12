@@ -22,6 +22,15 @@ class VariantRepository {
     ).lean();
   }
 
+  async getDeletedById(id) {
+    return this.#populate(
+      Variant.findOne({
+        _id: id,
+        deletedAt: { $type: 'date' }
+      })
+    ).lean();
+  }
+
   async getById(id) {
     return this.#populate(
       Variant.findOne({
@@ -40,8 +49,14 @@ class VariantRepository {
     ).lean();
   }
 
-  async skuExists(sku) {
-    return Boolean(await Variant.exists({ sku }));
+  async skuExists(sku, excludeId) {
+    const filter = { sku };
+
+    if (excludeId) {
+      filter._id = { $ne: excludeId };
+    }
+
+    return Boolean(await Variant.exists(filter));
   }
 
   async getByProductId(productId) {
@@ -74,14 +89,14 @@ class VariantRepository {
     ).lean();
   }
 
-  async softDeleteById(id) {
+  async softDeleteById(id, deletedAt = new Date()) {
     return this.#populate(
       Variant.findOneAndUpdate(
         {
           _id: id,
           deletedAt: null
         },
-        { $set: { deletedAt: new Date() } },
+        { $set: { deletedAt } },
         { new: true }
       )
     ).lean();

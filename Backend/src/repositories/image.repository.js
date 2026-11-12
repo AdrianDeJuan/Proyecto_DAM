@@ -1,7 +1,6 @@
 const Image = require('../models/image.model');
 
 class ImageRepository {
-
   async getByEntityIds(entityType, entityIds = []) {
     const ids = [...new Set(
       (entityIds || [])
@@ -24,15 +23,22 @@ class ImageRepository {
       })
       .lean();
   }
+
   async getAll(filter = {}) {
-    const query = { deletedAt: null };
+    const query = {
+      deletedAt: null
+    };
+
     if (filter.entityId) query.entityId = filter.entityId;
     if (filter.entityType) query.entityType = filter.entityType;
-    return Image.find(query).sort({
-      isMain: -1,
-      order: 1,
-      createdAt: 1
-    }).lean();
+
+    return Image.find(query)
+      .sort({
+        isMain: -1,
+        order: 1,
+        createdAt: 1
+      })
+      .lean();
   }
 
   async getById(id) {
@@ -42,53 +48,112 @@ class ImageRepository {
     }).lean();
   }
 
+  async getDeletedById(id) {
+    return Image.findOne({
+      _id: id,
+      deletedAt: { $type: 'date' }
+    }).lean();
+  }
+
   async create(data) {
     return Image.create(data);
   }
 
   async updateById(id, data) {
-    return Image.findOneAndUpdate({
-      _id: id,
-      deletedAt: null
-    },
+    return Image.findOneAndUpdate(
+      {
+        _id: id,
+        deletedAt: null
+      },
       { $set: data },
       {
         new: true,
         runValidators: true
-      }).lean();
+      }
+    ).lean();
   }
 
-  async softDeleteById(id) {
-    return Image.findOneAndUpdate({
-      _id: id,
-      deletedAt: null
-    },
-      { $set: { deletedAt: new Date() } },
-      { new: true }).lean();
+  async unsetMainForEntity(entityType, entityId, excludeId) {
+    const filter = {
+      entityType,
+      entityId,
+      deletedAt: null,
+      isMain: true
+    };
+
+    if (excludeId) filter._id = { $ne: excludeId };
+
+    return Image.updateMany(
+      filter,
+      { $set: { isMain: false } }
+    );
+  }
+
+  async softDeleteByEntity(entityType, entityId, deletedAt) {
+    return Image.updateMany(
+      {
+        entityType,
+        entityId,
+        deletedAt: null
+      },
+      {
+        $set: { deletedAt }
+      }
+    );
+  }
+
+  async restoreByEntity(entityType, entityId, deletedAt) {
+    if (!deletedAt) return { modifiedCount: 0 };
+
+    return Image.updateMany(
+      {
+        entityType,
+        entityId,
+        deletedAt
+      },
+      {
+        $set: { deletedAt: null }
+      }
+    );
+  }
+
+  async softDeleteById(id, deletedAt = new Date()) {
+    return Image.findOneAndUpdate(
+      {
+        _id: id,
+        deletedAt: null
+      },
+      { $set: { deletedAt } },
+      { new: true }
+    ).lean();
   }
 
   async restoreDeleteById(id) {
-    return Image.findOneAndUpdate({
-      _id: id,
-      deletedAt: { $type: 'date' }
-    },
+    return Image.findOneAndUpdate(
+      {
+        _id: id,
+        deletedAt: { $type: 'date' }
+      },
       { $set: { deletedAt: null } },
       {
         new: true,
         runValidators: true
-      }).lean();
+      }
+    ).lean();
   }
 
   async updateIsActiveById(id, isActive) {
-    return Image.findOneAndUpdate({
-      _id: id,
-      deletedAt: null
-    },
+    return Image.findOneAndUpdate(
+      {
+        _id: id,
+        deletedAt: null
+      },
       { $set: { isActive } },
       {
         new: true,
         runValidators: true
-      }).lean();
+      }
+    ).lean();
   }
 }
 

@@ -1,4 +1,5 @@
 import { useEffect } from 'react';
+import ErrorMessage from '../../components/ErrorMessage';
 import { Link } from 'react-router-dom';
 import Skeleton from '../../components/Skeleton';
 import { useVariants } from '../../hooks/useVariants';
@@ -27,7 +28,7 @@ export default function List() {
         to={ROUTES.variantNew}>＋ Nueva variante</Link>
     </div>
 
-    {error && <div className="alert error">{error}</div>}
+    <ErrorMessage message={error} />
 
     {loading ?
       <Skeleton

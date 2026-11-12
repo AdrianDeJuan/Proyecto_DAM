@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import ErrorMessage from '../../components/ErrorMessage';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import Skeleton from '../../components/Skeleton';
 import CategoryForm from '../../features/categories/components/forms/CategoryForm';
@@ -39,10 +40,11 @@ export default function Edit() {
   if (
     !record
   )
-    return <div className="alert error">
-    {formError || error || 'Registro no encontrado.'}
-    <Link to={ROUTES.adminCategories}>Volver</Link>
-  </div>;
+    return (
+      <ErrorMessage message={formError || error || 'Registro no encontrado.'}>
+        <Link to={ROUTES.adminCategories}>Volver</Link>
+      </ErrorMessage>
+    );
   return <section>
     <Link
       className="back-link"
@@ -53,7 +55,7 @@ export default function Edit() {
       <h1>{record.name || 'Editar categoría'}</h1>
     </div></div>
 
-    {(formError || error) && <div className="alert error">{formError || error}</div>}
+    <ErrorMessage message={formError || error} />
 
     <CategoryForm
       initialValues={record}
