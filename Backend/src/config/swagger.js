@@ -233,59 +233,51 @@ const schemas = {
     type: 'object',
     properties: {
       _id: { type: 'string' },
-      name: { type: 'string' },
       email: {
         type: 'string',
         format: 'email'
-      },
-      phone: {
-        type: 'string',
-        nullable: true
       },
       role: {
         oneOf: [{ type: 'string' },
         { $ref: '#/components/schemas/Role' }]
       },
-      location: {
-        oneOf: [{ type: 'string' },
-        { $ref: '#/components/schemas/Location' }],
-        nullable: true
+      profile: {
+        oneOf: [{ type: 'object', nullable: true },
+        { $ref: '#/components/schemas/Profile' }]
       },
       status: {
         type: 'string',
-        enum: ['active',
-          'inactive',
-          'suspended']
+        enum: ['active', 'inactive', 'suspended']
       },
       isActive: { type: 'boolean' }
     }
   },
+  Profile: {
+    type: 'object',
+    required: ['name'],
+    properties: {
+      _id: { type: 'string' },
+      user: { type: 'string' },
+      name: { type: 'string', minLength: 2, maxLength: 120 },
+      phone: { type: 'string', nullable: true },
+      location: {
+        oneOf: [{ type: 'string' },
+        { $ref: '#/components/schemas/Location' }],
+        nullable: true
+      }
+    }
+  },
   UserInput: {
     type: 'object',
-    required: ['name',
-      'email',
-      'role'],
+    required: ['name', 'email', 'password', 'role'],
     properties: {
       name: { type: 'string' },
-      email: {
-        type: 'string',
-        format: 'email'
-      },
-      phone: {
-        type: 'string',
-        nullable: true
-      },
+      email: { type: 'string', format: 'email' },
+      password: { type: 'string', minLength: 12, maxLength: 128, writeOnly: true },
+      phone: { type: 'string', nullable: true },
       role: { type: 'string' },
-      location: {
-        type: 'string',
-        nullable: true
-      },
-      status: {
-        type: 'string',
-        enum: ['active',
-          'inactive',
-          'suspended']
-      },
+      location: { type: 'string', nullable: true },
+      status: { type: 'string', enum: ['active', 'inactive', 'suspended'] },
       isActive: { type: 'boolean' }
     }
   },
@@ -294,323 +286,16 @@ const schemas = {
     minProperties: 1,
     properties: {
       name: { type: 'string' },
-      email: {
-        type: 'string',
-        format: 'email'
-      },
-      phone: {
-        type: 'string',
-        nullable: true
-      },
+      email: { type: 'string', format: 'email' },
+      password: { type: 'string', minLength: 12, maxLength: 128, writeOnly: true },
+      phone: { type: 'string', nullable: true },
       role: { type: 'string' },
-      location: {
-        type: 'string',
-        nullable: true
-      },
-      status: {
-        type: 'string',
-        enum: ['active',
-          'inactive',
-          'suspended']
-      },
+      location: { type: 'string', nullable: true },
+      status: { type: 'string', enum: ['active', 'inactive', 'suspended'] },
       isActive: { type: 'boolean' }
-    }
-  },
-  Seller: {
-    type: 'object',
-    properties: {
-      _id: { type: 'string' },
-      user: {
-        oneOf: [{ type: 'string' },
-        { $ref: '#/components/schemas/User' }]
-      },
-      displayName: {
-        type: 'string',
-        nullable: true
-      },
-      bio: { type: 'string' },
-      trustScore: { type: 'number' },
-      trustLevel: { type: 'string' },
-      totalSales: { type: 'integer' },
-      isVerified: { type: 'boolean' },
-      isActive: { type: 'boolean' }
-    }
-  },
-  SellerInput: {
-    type: 'object',
-    required: ['user'],
-    properties: {
-      user: { type: 'string' },
-      displayName: {
-        type: 'string',
-        nullable: true
-      },
-      bio: { type: 'string' },
-      trustScore: {
-        type: 'number',
-        minimum: 0,
-        maximum: 100
-      },
-      trustLevel: {
-        type: 'string',
-        enum: ['nuevo',
-          'verificado',
-          'vendedor_confiable',
-          'top_vendedor']
-      },
-      totalSales: {
-        type: 'integer',
-        minimum: 0
-      },
-      isVerified: { type: 'boolean' },
-      isActive: { type: 'boolean' }
-    }
-  },
-  SellerUpdate: {
-    type: 'object',
-    minProperties: 1,
-    properties: {
-      user: { type: 'string' },
-      displayName: {
-        type: 'string',
-        nullable: true
-      },
-      bio: { type: 'string' },
-      trustScore: {
-        type: 'number',
-        minimum: 0,
-        maximum: 100
-      },
-      trustLevel: { type: 'string' },
-      totalSales: { type: 'integer' },
-      isVerified: { type: 'boolean' },
-      isActive: { type: 'boolean' }
-    }
-  },
-  Variant: {
-    type: 'object',
-    properties: {
-      _id: { type: 'string' },
-      product: {
-        oneOf: [{ type: 'string' },
-        { $ref: '#/components/schemas/Product' }]
-      },
-      sku: { type: 'string' },
-      model: { type: 'string' },
-      color: { type: 'string' },
-      price: {
-        type: 'number',
-        minimum: 0
-      },
-      stock: {
-        type: 'integer',
-        minimum: 0
-      },
-      status: {
-        type: 'string',
-        enum: ['available',
-          'reserved',
-          'sold']
-      },
-      extraAttributes: {
-        type: 'object',
-        additionalProperties: { type: 'string' }
-      },
-      isActive: { type: 'boolean' }
-    }
-  },
-  VariantInput: {
-    type: 'object',
-    required: ['product',
-      'price'],
-    properties: {
-      product: { type: 'string' },
-      sku: {
-        type: 'string',
-        description: 'Opcional. Si se omite, el backend genera un SKU automáticamente.'
-      },
-      model: { type: 'string' },
-      color: { type: 'string' },
-      price: {
-        type: 'number',
-        minimum: 0
-      },
-      stock: {
-        type: 'integer',
-        minimum: 0
-      },
-      status: {
-        type: 'string',
-        enum: ['available',
-          'reserved',
-          'sold']
-      },
-      extraAttributes: {
-        type: 'object',
-        additionalProperties: { type: 'string' }
-      },
-      isActive: { type: 'boolean' }
-    }
-  },
-  VariantUpdate: {
-    type: 'object',
-    minProperties: 1,
-    properties: {
-      product: { type: 'string' },
-      sku: { type: 'string' },
-      model: { type: 'string' },
-      color: { type: 'string' },
-      price: { type: 'number' },
-      stock: { type: 'integer' },
-      status: {
-        type: 'string',
-        enum: ['available',
-          'reserved',
-          'sold']
-      },
-      extraAttributes: {
-        type: 'object',
-        additionalProperties: { type: 'string' }
-      },
-      isActive: { type: 'boolean' }
-    }
-  },
-  Image: {
-    type: 'object',
-    properties: {
-      _id: { type: 'string' },
-      url: {
-        type: 'string',
-        format: 'uri'
-      },
-      publicId: {
-        type: 'string',
-        nullable: true
-      },
-      entityId: { type: 'string' },
-      entityType: {
-        type: 'string',
-        enum: ['User',
-          'Seller',
-          'Variant',
-          'Product',
-          'Category',
-          'Location']
-      },
-      isMain: { type: 'boolean' },
-      order: { type: 'integer' },
-      isActive: { type: 'boolean' }
-    }
-  },
-  ImageInput: {
-    type: 'object',
-    required: ['url',
-      'entityId',
-      'entityType'],
-    properties: {
-      url: {
-        type: 'string',
-        format: 'uri'
-      },
-      publicId: {
-        type: 'string',
-        nullable: true
-      },
-      entityId: { type: 'string' },
-      entityType: {
-        type: 'string',
-        enum: ['User',
-          'Seller',
-          'Variant',
-          'Product',
-          'Category',
-          'Location']
-      },
-      isMain: { type: 'boolean' },
-      order: {
-        type: 'integer',
-        minimum: 0
-      },
-      isActive: { type: 'boolean' }
-    }
-  },
-  ImageUpdate: {
-    type: 'object',
-    minProperties: 1,
-    properties: {
-      url: {
-        type: 'string',
-        format: 'uri'
-      },
-      publicId: {
-        type: 'string',
-        nullable: true
-      },
-      entityId: { type: 'string' },
-      entityType: {
-        type: 'string',
-        enum: ['User',
-          'Seller',
-          'Variant',
-          'Product',
-          'Category',
-          'Location']
-      },
-      isMain: { type: 'boolean' },
-      order: {
-        type: 'integer',
-        minimum: 0
-      },
-      isActive: { type: 'boolean' }
-    }
-  },
-  IsActiveInput: {
-    type: 'object',
-    required: ['isActive'],
-    properties: {
-      isActive: {
-        type: 'boolean',
-        example: false
-      }
-    }
-  },
-  StatusInput: {
-    type: 'object',
-    required: ['status'],
-    properties: {
-      status: {
-        type: 'string',
-        enum: ['available',
-          'reserved',
-          'sold',
-          'draft']
-      }
-    }
-  },
-  Error: {
-    type: 'object',
-    properties: {
-      success: {
-        type: 'boolean',
-        example: false
-      },
-      data: {
-        nullable: true,
-        example: null
-      },
-      error: {
-        type: 'object',
-        properties: {
-          message: { type: 'string' },
-          code: { type: 'string' },
-          details: {
-            type: 'array',
-            items: { type: 'object' }
-          }
-        }
-      }
     }
   }
+
 };
 
 const tags = [
@@ -624,6 +309,10 @@ const tags = [
     'Operaciones sobre roles'],
   ['Users',
     'Operaciones sobre usuarios'],
+  ['Authentication',
+    'Inicio y cierre de sesión mediante JWT'],
+  ['Profile',
+    'Consulta y actualización del perfil autenticado'],
   ['Sellers',
     'Operaciones sobre vendedores'],
   ['Variants',
@@ -943,7 +632,15 @@ const definition = {
   }],
   tags,
   paths: resourcePaths,
+  security: [{ bearerAuth: [] }],
   components: {
+    securitySchemes: {
+      bearerAuth: {
+        type: 'http',
+        scheme: 'bearer',
+        bearerFormat: 'JWT'
+      }
+    },
     schemas,
     parameters: {
       ProductId: {

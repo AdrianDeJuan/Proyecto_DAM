@@ -2,8 +2,13 @@ const express = require('express');
 const { z } = require('zod');
 const productController = require('../controllers/product.controller');
 const validate = require('../middlewares/validation.middleware');
+const authentication = require('../middlewares/authentication');
+const { authorizeRoles } = require('../middlewares/authorization');
 
 const router = express.Router();
+
+// Las rutas de gestión pertenecen al panel de administración.
+router.use(authentication, authorizeRoles('admin'));
 const allowedStatuses = ['available',
   'reserved',
   'sold',

@@ -12,6 +12,8 @@ const userRoutes = require('./routes/user.routes');
 const sellerRoutes = require('./routes/seller.routes');
 const variantRoutes = require('./routes/variant.routes');
 const imageRoutes = require('./routes/image.routes');
+const authRoutes = require('./routes/auth.routes');
+const profileRoutes = require('./routes/profile.routes');
 const swaggerSpec = require('./config/swagger');
 const AppError = require('./utils/app-error');
 const { errorHandler } = require('./middlewares/error.middleware');
@@ -51,6 +53,8 @@ app.use('/api/users', userRoutes);
 app.use('/api/sellers', sellerRoutes);
 app.use('/api/variants', variantRoutes);
 app.use('/api/images', imageRoutes);
+app.use('/api/auth', authRoutes);
+app.use('/api/profile', profileRoutes);
 
 app.use((req, _res, next) => {
   next(new AppError(`Ruta no encontrada: ${req.method} ${req.originalUrl}`,

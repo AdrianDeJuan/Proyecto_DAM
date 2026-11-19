@@ -1,18 +1,24 @@
 const Seller = require('../models/seller.model');
+require('../models/profile.model');
+require('../models/role.model');
+require('../models/location.model');
 
 class SellerRepository {
   #populate(query) {
     return query.populate({
       path: 'user',
-      select: 'name email phone role location status isActive',
+      select: 'email role status isActive deletedAt',
       populate: [
         {
           path: 'role',
-          select: 'name'
+          select: 'name isActive deletedAt'
         },
         {
-          path: 'location',
-          select: 'city street postalCode'
+          path: 'profile',
+          populate: {
+            path: 'location',
+            select: 'city street postalCode'
+          }
         }
       ]
     });

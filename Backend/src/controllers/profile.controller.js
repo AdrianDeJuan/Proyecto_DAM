@@ -1,0 +1,34 @@
+const profileService = require('../services/profile.service');
+
+module.exports = {
+  async getMyProfile(req, res, next) {
+    try {
+      const profile = await profileService.getMyProfile(req.auth.userId);
+
+      return res.status(200).json({
+        success: true,
+        data: profile,
+        error: null
+      });
+    } catch (error) {
+      return next(error);
+    }
+  },
+
+  async updateMyProfile(req, res, next) {
+    try {
+      const profile = await profileService.updateMyProfile(
+        req.auth.userId,
+        req.body
+      );
+
+      return res.status(200).json({
+        success: true,
+        data: profile,
+        error: null
+      });
+    } catch (error) {
+      return next(error);
+    }
+  }
+};

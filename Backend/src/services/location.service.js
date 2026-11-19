@@ -2,7 +2,7 @@ const mongoose = require('mongoose');
 const locationRepository = require('../repositories/location.repository');
 const imageRepository = require('../repositories/image.repository');
 const { Product } = require('../models/product.model');
-const User = require('../models/user.model');
+const Profile = require('../models/profile.model');
 const AppError = require('../utils/app-error');
 
 const validateId = (id) => {
@@ -174,7 +174,7 @@ class LocationService {
         location: locationId,
         deletedAt: null
       }),
-      User.exists({
+      Profile.exists({
         location: locationId,
         deletedAt: null
       })

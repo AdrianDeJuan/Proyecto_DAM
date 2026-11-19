@@ -20,6 +20,31 @@ function imageUrl(image) {
   return typeof image === 'string' ? image : image?.url;
 }
 
+function normalizeSellerUser(seller) {
+  if (!seller?.user) return seller;
+
+  const profile = seller.user.profile || {};
+
+  return {
+    ...seller,
+    user: {
+      ...seller.user,
+      name: profile.name || '',
+      phone: profile.phone || '',
+      location: profile.location || null
+    }
+  };
+}
+
+function normalizeProduct(product) {
+  if (!product) return product;
+
+  return {
+    ...product,
+    seller: normalizeSellerUser(product.seller)
+  };
+}
+
 function attachProductRelations(products, variants) {
   const variantsByProduct = new Map();
 
@@ -35,7 +60,7 @@ function attachProductRelations(products, variants) {
   });
 
   return (products || []).map((product) => ({
-    ...product,
+    ...normalizeProduct(product),
     variants: variantsByProduct.get(String(product._id)) || []
   }));
 }
@@ -149,7 +174,7 @@ export async function getProductById(id) {
   const { variants } = await getProductRelations(id);
 
   return {
-    ...product,
+    ...normalizeProduct(product),
     variants
   };
 }
@@ -159,7 +184,7 @@ export async function getProductBySlug(slug) {
   const { variants } = await getProductRelations(product._id);
 
   return {
-    ...product,
+    ...normalizeProduct(product),
     variants
   };
 }
@@ -179,8 +204,8 @@ export async function getFormOptions() {
       item.isActive !== false &&
       !item.deletedAt &&
       item.user?.isActive !== false &&
-      item.user?.status === 'active'
-    )),
+      (item.user?.status == null || item.user.status === 'active')
+    )).map(normalizeSellerUser),
     locations: (locations || []).filter((item) => (
       item.isActive !== false && !item.deletedAt
     ))

@@ -9,7 +9,7 @@ const connectDB = async () => {
 
   mongoose.set('strictQuery', true);
   await mongoose.connect(uri);
-  console.log('MongoDB conectado');
+  console.log(`MongoDB conectado: ${mongoose.connection.name}`);
 };
 
 const disconnectDB = async () => {

@@ -10,7 +10,7 @@ const sellerSchema = new mongoose.Schema(
       unique: true
     },
 
-    // Nombre público opcional (Si no se provee, se usa "Vendedor " + User.name)
+    // Nombre público opcional (si no se provee, el frontend puede mostrar Profile.name).
     displayName: {
       type: String,
       trim: true,

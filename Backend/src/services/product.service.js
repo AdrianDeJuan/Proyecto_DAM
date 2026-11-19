@@ -338,7 +338,8 @@ class ProductService {
         _id: seller.user,
         deletedAt: null,
         isActive: { $ne: false },
-        status: 'active'
+        // En documentos anteriores a este campo, el default del modelo es 'active'.
+        status: { $in: ['active', null] }
       }).populate('role', 'name isActive deletedAt');
 
       if (

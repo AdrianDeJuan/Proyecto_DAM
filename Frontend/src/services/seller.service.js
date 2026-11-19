@@ -2,10 +2,39 @@ import { apiGet, apiPatch, apiPost } from './api';
 
 const basePath = '/sellers';
 
-export const getAllSellers = () => apiGet(basePath);
-export const getDeletedSellers = () => apiGet(`${basePath}/deleted`);
-export const getSellerById = (id) => apiGet(`${basePath}/${encodeURIComponent(id)}`);
-export const getSellerByUserId = (userId) => apiGet(`${basePath}/user/${encodeURIComponent(userId)}`);
+function normalizeSeller(seller) {
+  if (!seller) return seller;
+
+  const userProfile = seller.user?.profile || {};
+
+  return {
+    ...seller,
+    user: seller.user ? {
+      ...seller.user,
+      name: userProfile.name || '',
+      phone: userProfile.phone || '',
+      location: userProfile.location || null
+    } : seller.user
+  };
+}
+
+function normalizeSellers(sellers) {
+  return Array.isArray(sellers) ? sellers.map(normalizeSeller) : [];
+}
+
+export const getAllSellers = async () =>
+  normalizeSellers(await apiGet(basePath));
+
+export const getDeletedSellers = async () =>
+  normalizeSellers(await apiGet(`${basePath}/deleted`));
+
+export const getSellerById = async (id) =>
+  normalizeSeller(await apiGet(`${basePath}/${encodeURIComponent(id)}`));
+
+export const getSellerByUserId = async (userId) =>
+  normalizeSeller(
+    await apiGet(`${basePath}/user/${encodeURIComponent(userId)}`)
+  );
 
 export async function getSellerFormOptions(excludeSellerId) {
   const [users, sellers, deletedSellers] = await Promise.all([
@@ -13,22 +42,49 @@ export async function getSellerFormOptions(excludeSellerId) {
     apiGet('/sellers'),
     apiGet('/sellers/deleted')
   ]);
-  // Seller.user tiene índice unique incluso cuando el perfil está en papelera.
-  // También excluimos esos usuarios para no ofrecer una opción que MongoDB rechazará.
+
   const assignedUserIds = new Set([
-    ...(sellers || []).filter((seller) => String(seller._id) !== String(excludeSellerId || '')),
+    ...(sellers || []).filter(
+      (seller) => String(seller._id) !== String(excludeSellerId || '')
+    ),
     ...(deletedSellers || [])
   ].map((seller) => String(seller.user?._id || seller.user)));
+
   return {
     users: (users || []).filter((user) => (
-      user.isActive !== false && user.status === 'active' && !user.deletedAt &&
-      user.role?.name === 'seller' && user.role?.isActive !== false && !user.role?.deletedAt &&
+      user.isActive !== false &&
+      user.status === 'active' &&
+      !user.deletedAt &&
+      user.role?.name === 'seller' &&
+      user.role?.isActive !== false &&
+      !user.role?.deletedAt &&
       !assignedUserIds.has(String(user._id))
-    ))
+    )).map((user) => {
+      const profile = user.profile || {};
+
+      return {
+        ...user,
+        name: profile.name || '',
+        phone: profile.phone || '',
+        location: profile.location || null
+      };
+    })
   };
 }
+
 export const createSeller = (payload) => apiPost(basePath, payload);
-export const updateSeller = (id, payload) => apiPatch(`${basePath}/${encodeURIComponent(id)}`, payload);
-export const softDeleteSeller = (id) => apiPatch(`${basePath}/${encodeURIComponent(id)}/soft-delete`);
-export const restoreSeller = (id) => apiPatch(`${basePath}/${encodeURIComponent(id)}/restore-delete`);
-export const setSellerActive = (id, isActive) => apiPatch(`${basePath}/${encodeURIComponent(id)}/is-active`, { isActive });
+
+export const updateSeller = (id, payload) =>
+  apiPatch(`${basePath}/${encodeURIComponent(id)}`, payload);
+
+export const softDeleteSeller = (id) =>
+  apiPatch(`${basePath}/${encodeURIComponent(id)}/soft-delete`);
+
+export const restoreSeller = (id) =>
+  apiPatch(`${basePath}/${encodeURIComponent(id)}/restore-delete`);
+
+export const setSellerActive = (id, isActive) =>
+  apiPatch(
+    `${basePath}/${encodeURIComponent(id)}/is-active`,
+    { isActive }
+  );

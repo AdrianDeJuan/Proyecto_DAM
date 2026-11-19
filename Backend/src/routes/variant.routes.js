@@ -2,8 +2,13 @@ const express = require('express');
 const { z } = require('zod');
 const controller = require('../controllers/variant.controller');
 const validate = require('../middlewares/validation.middleware');
+const authentication = require('../middlewares/authentication');
+const { authorizeRoles } = require('../middlewares/authorization');
 
 const router = express.Router();
+
+// Las rutas de gestión pertenecen al panel de administración.
+router.use(authentication, authorizeRoles('admin'));
 const mongoId = z.string().regex(/^[a-fA-F0-9]{24}$/, 'Debe ser un MongoId válido');
 const params = z.object({ id: mongoId });
 const skuParams = z.object({ sku: z.string().trim().min(1).max(100) });

@@ -2,8 +2,13 @@ const express = require('express');
 const { z } = require('zod');
 const controller = require('../controllers/user.controller');
 const validate = require('../middlewares/validation.middleware');
+const authentication = require('../middlewares/authentication');
+const { authorizeRoles } = require('../middlewares/authorization');
 
 const router = express.Router();
+
+// Las rutas de gestión pertenecen al panel de administración.
+router.use(authentication, authorizeRoles('admin'));
 const mongoId = z.string().regex(/^[a-fA-F0-9]{24}$/, 'Debe ser un MongoId válido');
 const params = z.object({ id: mongoId });
 const emailParams = z.object({ email: z.string().trim().email() });
@@ -11,6 +16,7 @@ const active = z.object({ isActive: z.boolean() });
 const fields = {
   name: z.string().trim().min(2).max(120),
   email: z.string().trim().email().max(200),
+  password: z.string().min(12).max(128),
   phone: z.string().trim().max(40).nullable(),
   role: mongoId,
   location: mongoId.nullable(),
@@ -22,6 +28,7 @@ const fields = {
 const createSchema = z.object({
   name: fields.name,
   email: fields.email,
+  password: fields.password,
   phone: fields.phone.optional(),
   role: fields.role,
   location: fields.location.optional(),
@@ -31,6 +38,7 @@ const createSchema = z.object({
 const updateSchema = z.object({
   name: fields.name.optional(),
   email: fields.email.optional(),
+  password: fields.password.optional(),
   phone: fields.phone.optional(),
   role: fields.role.optional(),
   location: fields.location.optional(),

@@ -4,8 +4,10 @@ const Role = require('../models/role.model');
 const Location = require('../models/location.model');
 const Seller = require('../models/seller.model');
 const userRepository = require('../repositories/user.repository');
+const profileRepository = require('../repositories/profile.repository');
 const imageRepository = require('../repositories/image.repository');
 const AppError = require('../utils/app-error');
+const { hashPassword, validatePassword } = require('../utils/password.util');
 
 const validateId = (id) => {
   if (!mongoose.isObjectIdOrHexString(id)) {
@@ -60,22 +62,42 @@ class UserService {
 
   async create(payload) {
     this.#validatePayload(payload, true);
-    await this.#checkRelations(payload);
 
-    const data = {
-      ...payload,
-      name: payload.name.trim(),
-      email: payload.email.trim().toLowerCase(),
-      phone: payload.phone?.trim() || null
-    };
+    const data = this.#normalizePayload(payload);
+    await this.#checkRelations(data.role, data.location);
 
     if (await userRepository.emailExists(data.email)) {
       throw this.#duplicateEmailError();
     }
 
+    const passwordHash = await hashPassword(data.password);
+    const accountData = {
+      email: data.email,
+      passwordHash,
+      role: data.role,
+      status: data.status || 'active',
+      isActive: data.isActive ?? true
+    };
+
+    let user;
+
     try {
-      return await userRepository.create(data);
+      user = await User.create(accountData);
+
+      await profileRepository.create({
+        user: user._id,
+        name: data.name,
+        phone: data.phone,
+        location: data.location
+      });
+
+      return requireUser(await userRepository.getById(user._id));
     } catch (error) {
+      if (user?._id) {
+        await userRepository.deleteById(user._id);
+        await profileRepository.deleteByUserId(user._id);
+      }
+
       this.#handleDuplicateError(error);
       throw error;
     }
@@ -86,31 +108,62 @@ class UserService {
     this.#validatePayload(payload, false);
 
     const current = requireUser(await userRepository.getById(id));
-    await this.#checkRelations({
-      role: payload.role !== undefined
-        ? payload.role
-        : this.#relationId(current.role),
-      location: Object.prototype.hasOwnProperty.call(payload, 'location')
-        ? payload.location
-        : this.#relationId(current.location)
-    });
+    const data = this.#normalizePayload(payload);
 
-    const data = { ...payload };
+    const nextRoleId = data.role || this.#relationId(current.role);
+    const nextLocationId = Object.prototype.hasOwnProperty.call(data, 'location')
+      ? data.location
+      : this.#relationId(current.profile?.location);
 
-    if (data.name !== undefined) data.name = data.name.trim();
-    if (data.email !== undefined) {
-      data.email = data.email.trim().toLowerCase();
+    await this.#checkRelations(nextRoleId, nextLocationId);
 
-      if (await userRepository.emailExists(data.email, id)) {
-        throw this.#duplicateEmailError();
+    const accountChanges = {};
+    const profileChanges = {};
+
+    for (const field of ['email', 'role', 'status', 'isActive']) {
+      if (data[field] !== undefined) {
+        accountChanges[field] = data[field];
       }
     }
-    if (data.phone !== undefined) data.phone = data.phone?.trim() || null;
 
-    await this.#assertSellerConsistency(id, current, data);
+    for (const field of ['name', 'phone', 'location']) {
+      if (Object.prototype.hasOwnProperty.call(data, field)) {
+        profileChanges[field] = data[field];
+      }
+    }
+
+    if (data.email !== undefined && await userRepository.emailExists(data.email, id)) {
+      throw this.#duplicateEmailError();
+    }
+
+    if (data.password !== undefined) {
+      accountChanges.passwordHash = await hashPassword(data.password);
+    }
+
+    await this.#assertSellerConsistency(id, current, accountChanges);
+    await this.#assertLastAdministratorIsPreserved(id, current, accountChanges);
 
     try {
-      return requireUser(await userRepository.updateById(id, data));
+      if (Object.keys(accountChanges).length) {
+        await userRepository.updateById(id, accountChanges);
+      }
+
+      if (Object.keys(profileChanges).length) {
+        const updatedProfile = await profileRepository.updateByUserId(
+          id,
+          profileChanges
+        );
+
+        if (!updatedProfile) {
+          throw new AppError(
+            'No se ha encontrado el perfil que se intenta actualizar',
+            404,
+            'PROFILE_NOT_FOUND'
+          );
+        }
+      }
+
+      return requireUser(await userRepository.getById(id));
     } catch (error) {
       this.#handleDuplicateError(error);
       throw error;
@@ -121,11 +174,16 @@ class UserService {
     validateId(id);
     requireUser(await userRepository.getById(id));
     await this.#assertNoSellerReference(id);
+    await this.#assertLastAdministratorIsPreserved(id, await userRepository.getById(id), {
+      isActive: false,
+      status: 'inactive'
+    });
 
     const deletedAt = new Date();
     const user = await userRepository.softDeleteById(id, deletedAt);
 
     requireUser(user);
+    await profileRepository.softDeleteByUserId(id, deletedAt);
     await imageRepository.softDeleteByEntity('User', id, deletedAt);
 
     return user;
@@ -137,21 +195,28 @@ class UserService {
     const deletedUser = requireUser(
       await userRepository.getDeletedById(id)
     );
-    await this.#checkRelations({
-      role: this.#relationId(deletedUser.role),
-      location: this.#relationId(deletedUser.location)
-    });
+    const profile = await profileRepository.getDeletedByUserId(id);
+
+    await this.#checkRelations(
+      this.#relationId(deletedUser.role),
+      this.#relationId(profile?.location)
+    );
 
     const user = await userRepository.restoreDeleteById(id);
 
     requireUser(user);
+
+    if (profile) {
+      await profileRepository.restoreByUserId(id, deletedUser.deletedAt);
+    }
+
     await imageRepository.restoreByEntity(
       'User',
       id,
       deletedUser.deletedAt
     );
 
-    return user;
+    return requireUser(await userRepository.getById(id));
   }
 
   async updateIsActive(id, isActive) {
@@ -169,57 +234,66 @@ class UserService {
 
     if (!isActive) {
       await this.#assertSellerConsistency(id, current, { isActive: false });
-    } else {
-      await this.#checkRelations({
-        role: this.#relationId(current.role),
-        location: this.#relationId(current.location)
+      await this.#assertLastAdministratorIsPreserved(id, current, {
+        isActive: false
       });
+    } else {
+      await this.#checkRelations(
+        this.#relationId(current.role),
+        this.#relationId(current.profile?.location)
+      );
       await this.#assertSellerConsistency(id, current, { isActive: true });
     }
 
-    return requireUser(
-      await userRepository.updateIsActiveById(id, isActive)
-    );
+    return requireUser(await userRepository.updateIsActiveById(id, isActive));
   }
 
-  async #checkRelations(payload) {
-    if (payload.role !== undefined) {
-      if (!mongoose.isObjectIdOrHexString(payload.role)) {
-        throw new AppError(
-          'role debe ser un MongoId válido',
-          400,
-          'INVALID_ID'
-        );
-      }
+  #normalizePayload(payload) {
+    const data = { ...payload };
 
-      const role = await Role.findOne({
-        _id: payload.role,
-        deletedAt: null,
-        isActive: { $ne: false }
-      });
+    if (data.name !== undefined) data.name = data.name.trim();
+    if (data.email !== undefined) data.email = data.email.trim().toLowerCase();
+    if (data.phone !== undefined) data.phone = data.phone?.trim() || null;
 
-      if (!role) {
-        throw new AppError(
-          'El rol no existe o está inactivo',
-          404,
-          'RELATED_ENTITY_NOT_FOUND'
-        );
-      }
+    return data;
+  }
+
+  async #checkRelations(roleId, locationId) {
+    if (!mongoose.isObjectIdOrHexString(roleId)) {
+      throw new AppError(
+        'role debe ser un MongoId válido',
+        400,
+        'INVALID_ID'
+      );
     }
 
-    if (payload.location !== undefined && payload.location !== null) {
-      if (!mongoose.isObjectIdOrHexString(payload.location)) {
+    const role = await Role.findOne({
+      _id: roleId,
+      deletedAt: null,
+      isActive: true
+    });
+
+    if (!role) {
+      throw new AppError(
+        'El rol no existe o está inactivo',
+        404,
+        'RELATED_ENTITY_NOT_FOUND'
+      );
+    }
+
+    if (locationId !== undefined && locationId !== null) {
+      if (!mongoose.isObjectIdOrHexString(locationId)) {
         throw new AppError(
-          'location debe ser un MongoId válido',
+          'location debe ser un MongoId válido o null',
           400,
           'INVALID_ID'
         );
       }
 
       const location = await Location.findOne({
-        _id: payload.location,
+        _id: locationId,
         deletedAt: null,
-        isActive: { $ne: false }
+        isActive: true
       });
 
       if (!location) {
@@ -247,16 +321,43 @@ class UserService {
     }
   }
 
-  async #assertSellerConsistency(userId, current, changes) {
-    const hasSeller = await Seller.exists({
-      user: userId
+  async #assertLastAdministratorIsPreserved(userId, current, changes) {
+    if (current?.role?.name !== 'admin') return;
+
+    const nextRoleId = changes.role || this.#relationId(current.role);
+    const nextRole = await Role.findById(nextRoleId).select('name');
+    const remainsActiveAdmin = (
+      nextRole?.name === 'admin' &&
+      (changes.status || current.status) === 'active' &&
+      (changes.isActive ?? current.isActive) !== false
+    );
+
+    if (remainsActiveAdmin) return;
+
+    const activeAdminCount = await User.countDocuments({
+      role: current.role._id || current.role,
+      status: 'active',
+      isActive: true,
+      deletedAt: null
     });
+
+    if (activeAdminCount <= 1) {
+      throw new AppError(
+        'No puedes eliminar, desactivar o cambiar el rol del último administrador activo.',
+        409,
+        'LAST_ADMIN_REQUIRED'
+      );
+    }
+  }
+
+  async #assertSellerConsistency(userId, current, changes) {
+    const hasSeller = await Seller.exists({ user: userId });
 
     if (!hasSeller) return;
 
     const currentRoleId = this.#relationId(current.role);
     const nextRoleId = changes.role || currentRoleId;
-    const nextRole = await Role.findById(nextRoleId).select('name');
+    const nextRole = await Role.findById(nextRoleId);
     const nextStatus = changes.status || current.status;
     const nextIsActive = changes.isActive ?? current.isActive ?? true;
 
@@ -298,6 +399,7 @@ class UserService {
     const allowed = [
       'name',
       'email',
+      'password',
       'phone',
       'role',
       'location',
@@ -316,17 +418,12 @@ class UserService {
       );
     }
 
-    if (required && payload.role === undefined) {
-      throw new AppError(
-        'role es obligatorio',
-        400,
-        'VALIDATION_ERROR'
-      );
-    }
-
     if (required) {
-      for (const field of ['name', 'email']) {
-        if (typeof payload[field] !== 'string' || !payload[field].trim()) {
+      for (const field of ['name', 'email', 'password', 'role']) {
+        if (
+          typeof payload[field] !== 'string' ||
+          !payload[field].trim()
+        ) {
           throw new AppError(
             `${field} es obligatorio`,
             400,
@@ -360,6 +457,10 @@ class UserService {
         400,
         'VALIDATION_ERROR'
       );
+    }
+
+    if (payload.password !== undefined) {
+      validatePassword(payload.password);
     }
 
     if (
@@ -429,10 +530,7 @@ class UserService {
   }
 
   #handleDuplicateError(error) {
-    if (
-      error?.code === 11000 &&
-      (error.keyPattern?.email || error.keyValue?.email)
-    ) {
+    if (error?.code === 11000) {
       throw this.#duplicateEmailError();
     }
   }

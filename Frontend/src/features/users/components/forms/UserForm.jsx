@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 const EMPTY = {
   name: '',
   email: '',
+  password: '',
   phone: '',
   role: '',
   location: '',
@@ -23,6 +24,7 @@ export default function UserForm({
       ...EMPTY,
       name: initialValues?.name || '',
       email: initialValues?.email || '',
+      password: '',
       phone: initialValues?.phone || '',
       role: idOf(initialValues?.role) || '',
       location: idOf(initialValues?.location) || '',
@@ -53,8 +55,8 @@ export default function UserForm({
   }
   async function submit(event) {
     event.preventDefault();
-    if (!form.name.trim() || !form.email.trim() || !form.role) {
-      setError('Nombre, email y rol son obligatorios.');
+    if (!form.name.trim() || !form.email.trim() || !form.role || (!initialValues && !form.password)) {
+      setError('Nombre, email, rol y contraseña son obligatorios al crear un usuario.');
       return;
     }
     setError('');
@@ -67,6 +69,7 @@ export default function UserForm({
       status: form.status,
       isActive: form.isActive
     };
+    if (form.password) payload.password = form.password;
     if (initialValues && String(idOf(initialValues.role)) === String(form.role)) delete payload.role;
     if (initialValues && String(idOf(initialValues.location) || '') === String(form.location || '')) delete payload.location;
     await onSubmit(payload);
@@ -93,6 +96,18 @@ export default function UserForm({
           onChange={change}
           maxLength="200"
           required />
+      </label>
+      <label>
+        <span>{initialValues ? 'Nueva contraseña (opcional)' : 'Contraseña *'}</span>
+        <input
+          type="password"
+          name="password"
+          value={form.password}
+          onChange={change}
+          minLength="12"
+          maxLength="128"
+          autoComplete="new-password"
+          required={!initialValues} />
       </label>
       <label>
         <span>Teléfono</span>

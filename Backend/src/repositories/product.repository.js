@@ -1,4 +1,5 @@
 const { Product } = require('../models/product.model');
+require('../models/profile.model');
 
 class ProductRepository {
   #populate(query) {
@@ -9,7 +10,15 @@ class ProductRepository {
         select: 'user displayName bio trustScore trustLevel totalSales isVerified isActive',
         populate: {
           path: 'user',
-          select: 'name email'
+          select: 'email',
+          populate: {
+            path: 'profile',
+            select: 'name phone location',
+            populate: {
+              path: 'location',
+              select: 'city street postalCode'
+            }
+          }
         }
       })
       .populate('location', 'city street postalCode');

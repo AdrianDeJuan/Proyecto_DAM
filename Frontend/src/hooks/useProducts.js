@@ -8,7 +8,9 @@ export function useProducts() {
   const [sellers, setSellers] = useState([]);
   const [locations, setLocations] = useState([]);
   const [loading, setLoading] = useState(false);
-  const [optionsLoading, setOptionsLoading] = useState(false);
+  // Las opciones se cargan al entrar en Crear producto. Empieza en true para no
+  // mostrar el aviso de listas vacías antes de que termine la primera consulta.
+  const [optionsLoading, setOptionsLoading] = useState(true);
   const [error, setError] = useState('');
 
   const loadProducts = useCallback(async () => {

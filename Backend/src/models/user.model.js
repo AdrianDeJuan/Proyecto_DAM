@@ -2,45 +2,29 @@ const mongoose = require('mongoose');
 
 const userSchema = new mongoose.Schema(
   {
-    name: {
-      type: String,
-      required: true,
-      trim: true
-    },
     email: {
       type: String,
       required: true,
       unique: true,
       lowercase: true,
-      trim: true
+      trim: true,
+      maxlength: 200
     },
-    phone: {
+    passwordHash: {
       type: String,
-      default: null
-    }, // Ej: "+34 612 345 678"
-
-    // Referencia a 'Role'
+      required: true,
+      select: false
+    },
     role: {
       type: mongoose.Schema.Types.ObjectId,
       ref: 'Role',
       required: true
     },
-
-    // Referencia a 'Location' (Ubicación habitual del usuario)
-    location: {
-      type: mongoose.Schema.Types.ObjectId,
-      ref: 'Location',
-      default: null
-    },
-
     status: {
       type: String,
-      enum: ['active',
-        'inactive',
-        'suspended'],
+      enum: ['active', 'inactive', 'suspended'],
       default: 'active'
     },
-
     isActive: {
       type: Boolean,
       default: true
@@ -50,7 +34,18 @@ const userSchema = new mongoose.Schema(
       default: null
     }
   },
-  { timestamps: true }
+  {
+    timestamps: true,
+    toJSON: { virtuals: true },
+    toObject: { virtuals: true }
+  }
 );
+
+userSchema.virtual('profile', {
+  ref: 'Profile',
+  localField: '_id',
+  foreignField: 'user',
+  justOne: true
+});
 
 module.exports = mongoose.model('User', userSchema);

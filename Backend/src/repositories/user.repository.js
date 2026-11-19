@@ -1,18 +1,31 @@
 const User = require('../models/user.model');
+require('../models/role.model');
+require('../models/location.model');
+require('../models/profile.model');
 
 class UserRepository {
   #populate(query) {
     return query
       .populate('role', 'name description permissions isActive deletedAt')
-      .populate('location', 'city street postalCode');
+      .populate({
+        path: 'profile',
+        populate: {
+          path: 'location',
+          select: 'city street postalCode isActive deletedAt'
+        }
+      });
   }
 
   async getAll() {
-    return this.#populate(User.find({ deletedAt: null }).sort({ createdAt: -1 })).lean();
+    return this.#populate(
+      User.find({ deletedAt: null }).sort({ createdAt: -1 })
+    ).lean();
   }
 
   async getDeleted() {
-    return this.#populate(User.find({ deletedAt: { $type: 'date' } }).sort({ deletedAt: -1 })).lean();
+    return this.#populate(
+      User.find({ deletedAt: { $type: 'date' } }).sort({ deletedAt: -1 })
+    ).lean();
   }
 
   async getDeletedById(id) {
@@ -102,6 +115,10 @@ class UserRepository {
         runValidators: true
       }
     )).lean();
+  }
+
+  async deleteById(id) {
+    return User.deleteOne({ _id: id });
   }
 }
 

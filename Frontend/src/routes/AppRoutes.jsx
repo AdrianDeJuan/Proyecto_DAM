@@ -1,5 +1,7 @@
 import { Navigate, Route, Routes } from 'react-router-dom';
 import Layout from '../components/Layout.jsx';
+import RequireAdmin from '../components/RequireAdmin.jsx';
+import Login from '../pages/auth/Login.jsx';
 import ProductAdminDashboard from '../pages/products/AdminDashboard.jsx';
 import ProductList from '../pages/products/List.jsx';
 import ProductNew from '../pages/products/New.jsx';
@@ -33,8 +35,17 @@ export default function AppRoutes() {
   return (
     <Routes>
       <Route
+        path="/login"
+        element={<Login />}
+      />
+
+      <Route
         path="/"
-        element={<Layout />}>
+        element={(
+          <RequireAdmin>
+            <Layout />
+          </RequireAdmin>
+        )}>
         <Route
           index
           element={<Navigate

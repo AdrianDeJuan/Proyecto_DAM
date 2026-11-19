@@ -325,8 +325,7 @@ export default function AdminDashboard() {
           <button
             type="button"
             className="button button-ghost"
-            onClick={() => loadDashboard().catch(() => { })}
-          >
+            onClick={() => loadDashboard().catch(() => { })}>
             Reintentar
           </button>
         </ErrorMessage>

@@ -19,6 +19,11 @@ export default function New() {
   } = useProducts();
   const [formError, setFormError] = useState('');
   const [submitting, setSubmitting] = useState(false);
+  const missingOptions = [
+    categories.length === 0 ? 'categoría' : null,
+    sellers.length === 0 ? 'vendedor' : null,
+    locations.length === 0 ? 'ubicación' : null
+  ].filter(Boolean);
 
   useEffect(() => {
     loadFormOptions().catch(() => { });
@@ -71,9 +76,11 @@ export default function New() {
           <Skeleton
             variant="form"
             count={7} />
-        ) :
-        categories.length === 0 || sellers.length === 0 || locations.length === 0 ? (
-          <ErrorMessage message="Para crear un producto necesitas al menos una categoría, un vendedor y una ubicación activos." />
+        ) : error ? (
+          // El error de carga ya se muestra arriba; no lo confundimos con listas vacías.
+          null
+        ) : missingOptions.length > 0 ? (
+          <ErrorMessage message={`Faltan registros activos en estas listas: ${missingOptions.join(', ')}. Comprueba que existan y estén activos en sus apartados correspondientes.`} />
         ) : (
           <ProductForm
 
