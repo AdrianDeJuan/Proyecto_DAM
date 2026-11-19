@@ -22,36 +22,27 @@ const status = z.object({
 const fields = {
   product: mongoId,
   sku: z.string().trim().min(1).max(100),
-  model: z.string().trim().max(120),
-  color: z.string().trim().max(80),
   price: z.number().finite().min(0),
   stock: z.number().int().min(0),
-  status: z.enum(['available',
-    'reserved',
-    'sold']),
-  extraAttributes: z.record(z.string()),
+  status: z.enum(['available', 'reserved', 'sold']),
+  attributes: z.record(z.unknown()),
   isActive: z.boolean()
 };
 const createSchema = z.object({
   product: fields.product,
   sku: fields.sku.optional(),
-  model: fields.model.optional(),
-  color: fields.color.optional(),
   price: fields.price,
   stock: fields.stock.optional(),
   status: fields.status.optional(),
-  extraAttributes: fields.extraAttributes.optional(),
+  attributes: fields.attributes.optional(),
   isActive: fields.isActive.optional()
 });
 const updateSchema = z.object({
-  product: fields.product.optional(),
   sku: fields.sku.optional(),
-  model: fields.model.optional(),
-  color: fields.color.optional(),
   price: fields.price.optional(),
   stock: fields.stock.optional(),
   status: fields.status.optional(),
-  extraAttributes: fields.extraAttributes.optional(),
+  attributes: fields.attributes.optional(),
   isActive: fields.isActive.optional()
 }).refine((data) => Object.keys(data).length > 0, 'Debes enviar al menos un campo para actualizar');
 

@@ -1,10 +1,13 @@
 export const ROUTES = {
   home: '/',
   login: '/login',
+  profile: '/profile',
   adminProducts: '/admin/products',
   products: '/products',
   productNew: '/products/new',
+  productDetail: (id = ':id') => `/products/${id}`,
   productEdit: (id = ':id') => `/products/${id}/edit`,
+  variantNewForProduct: (id = ':id') => `/products/${id}/variants/new`,
   adminCategories: '/admin/categories',
   categoryList: '/admin/categories/list',
   categoryNew: '/admin/categories/new',

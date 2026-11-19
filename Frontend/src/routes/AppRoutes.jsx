@@ -2,10 +2,12 @@ import { Navigate, Route, Routes } from 'react-router-dom';
 import Layout from '../components/Layout.jsx';
 import RequireAdmin from '../components/RequireAdmin.jsx';
 import Login from '../pages/auth/Login.jsx';
+import Profile from '../pages/profile/Profile.jsx';
 import ProductAdminDashboard from '../pages/products/AdminDashboard.jsx';
 import ProductList from '../pages/products/List.jsx';
 import ProductNew from '../pages/products/New.jsx';
 import ProductEdit from '../pages/products/Edit.jsx';
+import ProductDetail from '../pages/products/Detail.jsx';
 import CategoryAdminDashboard from '../pages/categories/AdminDashboard.jsx';
 import CategoryList from '../pages/categories/List.jsx';
 import CategoryNew from '../pages/categories/New.jsx';
@@ -53,6 +55,10 @@ export default function AppRoutes() {
             replace />} />
 
         <Route
+          path="profile"
+          element={<Profile />} />
+
+        <Route
           path="admin/products"
           element={<ProductAdminDashboard />} />
 
@@ -67,6 +73,14 @@ export default function AppRoutes() {
         <Route
           path="products/:id/edit"
           element={<ProductEdit />} />
+
+        <Route
+          path="products/:productId/variants/new"
+          element={<VariantNew />} />
+
+        <Route
+          path="products/:id"
+          element={<ProductDetail />} />
 
         {/* La página ProductDetails está desactivada y no se utiliza. */}
 

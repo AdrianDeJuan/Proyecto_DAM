@@ -5,18 +5,14 @@ const productSchema = new mongoose.Schema(
   {
     name: {
       type: String,
-      required: [true,
-        'name es obligatorio'],
+      required: [true, 'name es obligatorio'],
       trim: true,
-      minlength: [2,
-        'name debe tener al menos 2 caracteres'],
-      maxlength: [120,
-        'name no puede superar 120 caracteres']
+      minlength: [2, 'name debe tener al menos 2 caracteres'],
+      maxlength: [120, 'name no puede superar 120 caracteres']
     },
     slug: {
       type: String,
-      required: [true,
-        'slug es obligatorio'],
+      required: [true, 'slug es obligatorio'],
       trim: true,
       lowercase: true,
       unique: true,
@@ -24,56 +20,47 @@ const productSchema = new mongoose.Schema(
     },
     description: {
       type: String,
-      required: [true,
-        'description es obligatorio'],
+      required: [true, 'description es obligatorio'],
       trim: true,
-      minlength: [5,
-        'description debe tener al menos 5 caracteres'],
-      maxlength: [2000,
-        'description no puede superar 2000 caracteres']
+      minlength: [5, 'description debe tener al menos 5 caracteres'],
+      maxlength: [2000, 'description no puede superar 2000 caracteres']
     },
-
-    // --- REFERENCIAS A OTRAS COLECCIONES ---
-
-    // Referencia a 'Category' (Reemplaza al String antiguo)
     category: {
       type: mongoose.Schema.Types.ObjectId,
       ref: 'Category',
-      required: [true,
-        'category es obligatoria'],
+      required: [true, 'category es obligatoria'],
       index: true
     },
-
-    // Referencia al perfil comercial 'Seller' (Reemplaza al String antiguo)
     seller: {
       type: mongoose.Schema.Types.ObjectId,
       ref: 'Seller',
-      required: [true,
-        'seller es obligatorio'],
+      required: [true, 'seller es obligatorio'],
       index: true
     },
-
-    // Referencia al punto de entrega específico 'Location'
     location: {
       type: mongoose.Schema.Types.ObjectId,
       ref: 'Location',
-      required: [true,
-        'location es obligatoria'],
+      required: [true, 'location es obligatoria'],
       index: true
     },
-
-    // --- ESTADO Y CONTROL ---
-
+    attributes: {
+      type: mongoose.Schema.Types.Mixed,
+      default: {}
+    },
+    variants: {
+      type: [{
+        type: mongoose.Schema.Types.ObjectId,
+        ref: 'Variant'
+      }],
+      default: []
+    },
     status: {
       type: String,
       enum: {
-        values: ['available',
-          'reserved',
-          'sold',
-          'draft'],
+        values: ['available', 'reserved', 'sold', 'draft'],
         message: 'status debe ser available, reserved, sold o draft'
       },
-      default: 'available',
+      default: 'draft',
       index: true
     },
     deletedAt: {
@@ -93,14 +80,9 @@ const productSchema = new mongoose.Schema(
   }
 );
 
-// Índice de búsqueda de texto ajustado (los nombres de seller y category ahora están en sus colecciones)
-productSchema.index({
-  name: 'text',
-  description: 'text'
-});
+productSchema.index({ name: 'text', description: 'text' });
 productSchema.index({ createdAt: -1 });
 
-// Middleware para auto-generar el slug antes de validar si no fue provisto
 productSchema.pre('validate', function generateMissingSlug() {
   if (!this.slug && this.name) {
     this.slug = generateSlug(this.name);

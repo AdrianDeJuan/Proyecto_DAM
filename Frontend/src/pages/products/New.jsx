@@ -20,9 +20,9 @@ export default function New() {
   const [formError, setFormError] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const missingOptions = [
-    categories.length === 0 ? 'categoría' : null,
-    sellers.length === 0 ? 'vendedor' : null,
-    locations.length === 0 ? 'ubicación' : null
+    categories.length === 0 ? 'categorías' : null,
+    sellers.length === 0 ? 'vendedores' : null,
+    locations.length === 0 ? 'ubicaciones' : null
   ].filter(Boolean);
 
   useEffect(() => {
@@ -33,8 +33,8 @@ export default function New() {
     setSubmitting(true);
     setFormError('');
     try {
-      await createProduct(data);
-      navigate(ROUTES.products);
+      const product = await createProduct(data);
+      navigate(ROUTES.productDetail(product._id));
     } catch (err) {
       setFormError(err.message || 'No se pudo crear el producto.');
     } finally {
@@ -44,22 +44,13 @@ export default function New() {
 
   return (
     <section>
-      <Link
-        className="back-link"
-        to={ROUTES.products}>← Volver a productos</Link>
-
+      <Link className="back-link" to={ROUTES.products}>← Volver a productos</Link>
       <div className="page-header compact">
         <div>
           <p className="eyebrow">NUEVO PRODUCTO</p>
-
           <h1>Crear producto</h1>
-
-          <p className="muted">
-            Se crearán el producto, su primera variante y las imágenes asociadas.
-            Categorías, vendedores y ubicaciones se cargan desde la base de datos.
-          </p>
+          <p className="muted">Primero guarda la información general. Después podrás añadir todas las variantes que necesites.</p>
         </div>
-
         <button
           className="button button-secondary"
           type="button"
@@ -70,28 +61,17 @@ export default function New() {
       </div>
 
       <ErrorMessage message={formError || error} />
-
-      {optionsLoading ?
-        (
-          <Skeleton
-            variant="form"
-            count={7} />
-        ) : error ? (
-          // El error de carga ya se muestra arriba; no lo confundimos con listas vacías.
-          null
-        ) : missingOptions.length > 0 ? (
-          <ErrorMessage message={`Faltan registros activos en estas listas: ${missingOptions.join(', ')}. Comprueba que existan y estén activos en sus apartados correspondientes.`} />
-        ) : (
-          <ProductForm
-
-            categories={categories}
-            sellers={sellers}
-            locations={locations}
-            onSubmit={handleCreate}
-            submitLabel="Crear producto"
-            submitting={submitting}
-          />
-        )}
+      {optionsLoading ? <Skeleton variant="form" count={7} /> : error ? null : missingOptions.length > 0 ? (
+        <ErrorMessage message={`Faltan registros activos en estas listas: ${missingOptions.join(', ')}. Comprueba que existan y estén activos.`} />
+      ) : (
+        <ProductForm
+          categories={categories}
+          sellers={sellers}
+          locations={locations}
+          onSubmit={handleCreate}
+          submitLabel="Crear producto"
+          submitting={submitting} />
+      )}
     </section>
   );
 }

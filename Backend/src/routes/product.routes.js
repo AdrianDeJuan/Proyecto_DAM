@@ -26,7 +26,8 @@ const productFields = {
   seller: mongoIdSchema,
   location: mongoIdSchema,
   status: z.enum(allowedStatuses, { message: 'status debe ser available, reserved, sold o draft' }),
-  slug: z.string().trim().min(1, 'slug no puede estar vacío').max(160)
+  slug: z.string().trim().min(1, 'slug no puede estar vacío').max(160),
+  attributes: z.record(z.unknown())
 };
 
 const createProductSchema = z.object({
@@ -36,7 +37,8 @@ const createProductSchema = z.object({
   seller: productFields.seller,
   location: productFields.location,
   status: productFields.status.optional(),
-  slug: productFields.slug.optional()
+  slug: productFields.slug.optional(),
+  attributes: productFields.attributes.optional()
 });
 
 const updateProductSchema = z.object({
@@ -46,7 +48,8 @@ const updateProductSchema = z.object({
   seller: productFields.seller.optional(),
   location: productFields.location.optional(),
   status: productFields.status.optional(),
-  slug: productFields.slug.optional()
+  slug: productFields.slug.optional(),
+  attributes: productFields.attributes.optional()
 }).refine((data) => Object.keys(data).length > 0, {
   message: 'Debes enviar al menos un campo para actualizar'
 });

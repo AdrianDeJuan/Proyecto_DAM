@@ -9,6 +9,7 @@ const User = require('../models/user.model');
 const Role = require('../models/role.model');
 const { generateSlug } = require('../utils/slug.util');
 const AppError = require('../utils/app-error');
+const { validateAttributeValues } = require('../utils/attribute.util');
 
 const ALLOWED_STATUSES = [
   'available',
@@ -24,7 +25,8 @@ const ALLOWED_FIELDS = [
   'seller',
   'location',
   'status',
-  'slug'
+  'slug',
+  'attributes'
 ];
 
 const hasOwn = (object, field) => Object.prototype.hasOwnProperty.call(object, field);
@@ -112,8 +114,29 @@ class ProductService {
     this.#validatePayload(payload, true);
     await this.#ensureValidRelations(payload);
 
+    const category = await Category.findOne({
+      _id: payload.category,
+      deletedAt: null,
+      isActive: { $ne: false }
+    }).lean();
+    const attributes = validateAttributeValues(
+      payload.attributes || {},
+      category?.productAttributes || [],
+      'attributes del producto'
+    );
+
+    if (payload.status && payload.status !== 'draft') {
+      throw new AppError(
+        'El producto se crea como borrador. Añade al menos una variante antes de publicarlo.',
+        409,
+        'PRODUCT_REQUIRES_VARIANT'
+      );
+    }
+
     const data = {
       ...payload,
+      attributes,
+      status: 'draft',
       name: payload.name.trim(),
       description: payload.description.trim()
     };
@@ -134,10 +157,12 @@ class ProductService {
     this.#validatePayload(payload, false);
 
     const current = requireProduct(await productRepository.getById(id));
+    const categoryId = hasOwn(payload, 'category')
+      ? payload.category
+      : this.#relationId(current.category);
+
     await this.#ensureValidRelations({
-      category: hasOwn(payload, 'category')
-        ? payload.category
-        : this.#relationId(current.category),
+      category: categoryId,
       seller: hasOwn(payload, 'seller')
         ? payload.seller
         : this.#relationId(current.seller),
@@ -146,7 +171,39 @@ class ProductService {
         : this.#relationId(current.location)
     });
 
-    const data = { ...payload };
+    const category = await Category.findOne({
+      _id: categoryId,
+      deletedAt: null,
+      isActive: { $ne: false }
+    }).lean();
+    const attributes = validateAttributeValues(
+      hasOwn(payload, 'attributes') ? payload.attributes : (current.attributes || {}),
+      category?.productAttributes || [],
+      'attributes del producto'
+    );
+
+    const currentCategoryId = this.#relationId(current.category);
+    if (String(categoryId) !== String(currentCategoryId)) {
+      await this.#assertExistingVariantsFitCategory(id, category?.variantAttributes || []);
+    }
+
+    const data = { ...payload, attributes };
+
+    if (data.status === 'available') {
+      const hasAvailableVariant = await Variant.exists({
+        product: id,
+        deletedAt: null,
+        isActive: { $ne: false },
+        status: 'available'
+      });
+      if (!hasAvailableVariant) {
+        throw new AppError(
+          'Añade al menos una variante activa y disponible antes de publicar el producto.',
+          409,
+          'PRODUCT_REQUIRES_VARIANT'
+        );
+      }
+    }
 
     if (data.name !== undefined) data.name = data.name.trim();
     if (data.description !== undefined) data.description = data.description.trim();
@@ -194,9 +251,7 @@ class ProductService {
 
     const current = requireProduct(await productRepository.getById(id));
 
-    if (!isActive) {
-      await this.#assertNoVariants(id);
-    } else {
+    if (isActive) {
       await this.#ensureValidRelations({
         category: this.#relationId(current.category),
         seller: this.#relationId(current.seller),
@@ -220,6 +275,23 @@ class ProductService {
         400,
         'VALIDATION_ERROR'
       );
+    }
+
+    if (status === 'available') {
+      const hasAvailableVariant = await Variant.exists({
+        product: id,
+        deletedAt: null,
+        isActive: { $ne: false },
+        status: 'available'
+      });
+
+      if (!hasAvailableVariant) {
+        throw new AppError(
+          'Añade al menos una variante activa y disponible antes de publicar el producto.',
+          409,
+          'PRODUCT_REQUIRES_VARIANT'
+        );
+      }
     }
 
     return requireProduct(
@@ -252,6 +324,45 @@ class ProductService {
     );
 
     return this.#withImages(product);
+  }
+
+  async #assertExistingVariantsFitCategory(productId, definitions) {
+    const variants = await Variant.find({ product: productId, deletedAt: null })
+      .select('sku attributes')
+      .lean();
+    const combinations = new Set();
+
+    for (const variant of variants) {
+      let normalized;
+      try {
+        normalized = validateAttributeValues(
+          variant.attributes || {},
+          definitions,
+          `atributos de la variante ${variant.sku}`
+        );
+      } catch (error) {
+        throw new AppError(
+          `No se puede cambiar la categoría: la variante "${variant.sku}" no cumple los atributos de la nueva categoría (${error.message}).`,
+          409,
+          'PRODUCT_CATEGORY_ATTRIBUTES_IN_USE'
+        );
+      }
+
+      if (Object.keys(normalized).length) {
+        const signature = JSON.stringify(Object.keys(normalized).sort().reduce((result, key) => {
+          result[key] = normalized[key];
+          return result;
+        }, {}));
+        if (combinations.has(signature)) {
+          throw new AppError(
+            `No se puede cambiar la categoría: la nueva configuración produciría variantes duplicadas (${variant.sku}).`,
+            409,
+            'PRODUCT_CATEGORY_DUPLICATE_VARIANTS'
+          );
+        }
+        combinations.add(signature);
+      }
+    }
   }
 
   async #assertNoVariants(productId) {
@@ -449,6 +560,13 @@ class ProductService {
         400,
         'VALIDATION_ERROR'
       );
+    }
+
+    if (
+      hasOwn(payload, 'attributes') &&
+      (!payload.attributes || typeof payload.attributes !== 'object' || Array.isArray(payload.attributes))
+    ) {
+      throw new AppError('attributes debe ser un objeto', 400, 'VALIDATION_ERROR');
     }
 
     if (

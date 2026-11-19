@@ -25,13 +25,10 @@ export default function Edit() {
   const [submitting, setSubmitting] = useState(false);
 
   useEffect(() => {
-    Promise.all([loadProduct(id),
-    loadFormOptions()])
+    Promise.all([loadProduct(id), loadFormOptions()])
       .then(([loadedProduct]) => setProduct(loadedProduct))
       .catch(() => { });
-  }, [id,
-    loadProduct,
-    loadFormOptions]);
+  }, [id, loadProduct, loadFormOptions]);
 
   async function handleUpdate(data) {
     setSubmitting(true);
@@ -39,7 +36,7 @@ export default function Edit() {
     try {
       const updated = await updateProduct(id, data);
       setProduct(updated);
-      navigate(ROUTES.products);
+      navigate(ROUTES.productDetail(id));
     } catch (err) {
       setFormError(err.message || 'No se pudo actualizar el producto.');
     } finally {
@@ -47,47 +44,32 @@ export default function Edit() {
     }
   }
 
-  if (loading || optionsLoading) return <Skeleton
-    variant="form"
-    count={7} />;
-  if (
-    !product
-  ) {
-    return (
-      <ErrorMessage message={formError || error || 'Producto no encontrado.'}>
-        <Link to={ROUTES.products}>Volver a productos</Link>
-      </ErrorMessage>
-    );
+  if (loading || optionsLoading) return <Skeleton variant="form" count={7} />;
+  if (!product) {
+    return <ErrorMessage message={formError || error || 'Producto no encontrado.'}>
+      <Link to={ROUTES.products}>Volver a productos</Link>
+    </ErrorMessage>;
   }
 
   return (
     <section>
-      <Link
-        className="back-link"
-        to={ROUTES.products}>← Volver a productos</Link>
-
+      <Link className="back-link" to={ROUTES.productDetail(id)}>← Volver al producto</Link>
       <div className="page-header compact">
         <div>
           <p className="eyebrow">EDITAR PRODUCTO</p>
-
           <h1>{product.name}</h1>
-
-          <p className="muted">Actualiza los datos generales, la primera variante y sus imágenes.</p>
+          <p className="muted">Actualiza la información general y los atributos compartidos por sus variantes.</p>
         </div>
       </div>
-
       <ErrorMessage message={formError || error} />
-
       <ProductForm
-
         initialValues={product}
         categories={categories}
         sellers={sellers}
         locations={locations}
         onSubmit={handleUpdate}
         submitLabel="Guardar cambios"
-        submitting={submitting}
-      />
+        submitting={submitting} />
     </section>
   );
 }

@@ -80,14 +80,14 @@ export function useProducts() {
   }, []);
 
   const createProduct = useCallback(async (data) => {
-    const created = await productService.createProductBundle(data);
+    const created = await productService.createProduct(data);
     setProducts((current) => [created,
       ...current.filter((item) => item._id !== created._id)]);
     return created;
   }, []);
 
   const updateProduct = useCallback(async (id, data) => {
-    const updated = await productService.updateProductBundle(id, data);
+    const updated = await productService.updateProduct(id, data);
     setProducts((current) => current.map((item) => (item._id === id ? updated : item)));
     return updated;
   }, []);

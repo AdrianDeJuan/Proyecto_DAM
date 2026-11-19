@@ -1,10 +1,12 @@
 const { Product } = require('../models/product.model');
 require('../models/profile.model');
+require('../models/variant.model');
+require('../models/category.model');
 
 class ProductRepository {
   #populate(query) {
     return query
-      .populate('category', 'name slug description isActive')
+      .populate('category', 'name slug description productAttributes variantAttributes isActive')
       .populate({
         path: 'seller',
         select: 'user displayName bio trustScore trustLevel totalSales isVerified isActive',
@@ -21,7 +23,12 @@ class ProductRepository {
           }
         }
       })
-      .populate('location', 'city street postalCode');
+      .populate('location', 'city street postalCode')
+      .populate({
+        path: 'variants',
+        match: { deletedAt: null },
+        options: { sort: { createdAt: -1 } }
+      });
   }
 
   async getAll() {

@@ -1,5 +1,5 @@
 import { useCallback, useState } from 'react';
-import * as profileService from '../services/profile.service.js';
+import * as profileService from '../services/profile.service';
 import { useAppContext } from '../context/AppContext.jsx';
 
 export default function useProfile() {

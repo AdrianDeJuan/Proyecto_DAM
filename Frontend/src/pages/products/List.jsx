@@ -43,7 +43,7 @@ export default function List() {
 
           <h1>Catálogo de productos</h1>
 
-          <p className="muted">Consulta y gestiona los productos y sus primeras variantes.</p>
+          <p className="muted">Consulta los productos y gestiona todas sus variantes desde el detalle.</p>
         </div>
 
         <Link

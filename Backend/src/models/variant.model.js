@@ -2,26 +2,22 @@ const mongoose = require('mongoose');
 
 const variantSchema = new mongoose.Schema(
   {
-    // Referencia al producto contenedor 'Product'
     product: {
       type: mongoose.Schema.Types.ObjectId,
       ref: 'Product',
-      required: true
+      required: true,
+      index: true
     },
-
     sku: {
       type: String,
       required: true,
       unique: true,
-      trim: true
+      trim: true,
+      uppercase: true
     },
-    model: {
-      type: String,
-      default: ''
-    },
-    color: {
-      type: String,
-      default: ''
+    attributes: {
+      type: mongoose.Schema.Types.Mixed,
+      default: {}
     },
     price: {
       type: Number,
@@ -33,18 +29,10 @@ const variantSchema = new mongoose.Schema(
       default: 1,
       min: 0
     },
-
     status: {
       type: String,
-      enum: ['available',
-        'reserved',
-        'sold'],
+      enum: ['available', 'reserved', 'sold'],
       default: 'available'
-    },
-
-    extraAttributes: {
-      type: Map,
-      of: String
     },
     deletedAt: {
       type: Date,
@@ -53,9 +41,11 @@ const variantSchema = new mongoose.Schema(
     isActive: {
       type: Boolean,
       default: true
-    }, // Talla, rodado, capacidad, etc.
+    }
   },
   { timestamps: true }
 );
+
+variantSchema.index({ product: 1, deletedAt: 1 });
 
 module.exports = mongoose.model('Variant', variantSchema);

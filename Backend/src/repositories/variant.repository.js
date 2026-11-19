@@ -2,10 +2,14 @@ const Variant = require('../models/variant.model');
 
 class VariantRepository {
   #populate(query) {
-    return query.populate(
-      'product',
-      'name slug category seller location status'
-    );
+    return query.populate({
+      path: 'product',
+      select: 'name slug category seller location status isActive',
+      populate: {
+        path: 'category',
+        select: 'name slug productAttributes variantAttributes isActive deletedAt'
+      }
+    });
   }
 
   async getAll() {
@@ -71,6 +75,10 @@ class VariantRepository {
   async create(data) {
     const variant = await Variant.create(data);
     return this.getById(variant._id);
+  }
+
+  async deleteById(id) {
+    return Variant.deleteOne({ _id: id });
   }
 
   async updateById(id, data) {

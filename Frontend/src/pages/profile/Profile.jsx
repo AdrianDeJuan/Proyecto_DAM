@@ -1,0 +1,308 @@
+import { useEffect, useMemo, useState } from 'react';
+import { Link } from 'react-router-dom';
+import ErrorMessage from '../../components/ErrorMessage.jsx';
+import Skeleton from '../../components/Skeleton.jsx';
+import { useAppContext } from '../../context/AppContext.jsx';
+import { useLocations } from '../../hooks/useLocations.js';
+import useProfile from '../../hooks/useProfile.js';
+import { ROUTES } from '../../routes/paths.js';
+
+function getId(value) {
+  if (!value) return '';
+  return typeof value === 'object' ? String(value._id || '') : String(value);
+}
+
+function getInitials(name) {
+  const parts = String(name || '').trim().split(/\s+/).filter(Boolean);
+  if (!parts.length) return 'A';
+
+  return `${parts[0][0]}${parts[1]?.[0] || ''}`.toLocaleUpperCase('es-ES');
+}
+
+function getLocationLabel(location) {
+  return [location?.city, location?.street, location?.postalCode]
+    .filter(Boolean)
+    .join(' · ') || 'Ubicación actual';
+}
+
+function getRoleLabel(role) {
+  const roleName = typeof role === 'object' ? role?.name : role;
+  if (!roleName) return 'No indicado';
+  if (String(roleName).toLowerCase() === 'admin') return 'Administrador';
+  return roleName;
+}
+
+export default function Profile() {
+  const { currentUser } = useAppContext();
+  const {
+    profile,
+    loading: profileLoading,
+    error: profileError,
+    loadProfile,
+    updateProfile
+  } = useProfile();
+  const {
+    items: locations,
+    loading: locationsLoading,
+    error: locationsError,
+    loadAll: loadLocations
+  } = useLocations();
+
+  const [form, setForm] = useState({
+    name: '',
+    phone: '',
+    location: ''
+  });
+  const [saving, setSaving] = useState(false);
+  const [formError, setFormError] = useState('');
+  const [notice, setNotice] = useState('');
+
+  useEffect(() => {
+    if (!profile) {
+      loadProfile().catch(() => {});
+    }
+  }, [profile, loadProfile]);
+
+  useEffect(() => {
+    loadLocations().catch(() => {});
+  }, [loadLocations]);
+
+  useEffect(() => {
+    if (!profile) return;
+
+    setForm({
+      name: profile.name || '',
+      phone: profile.phone || '',
+      location: getId(profile.location)
+    });
+  }, [profile]);
+
+  const locationOptions = useMemo(() => {
+    const activeLocations = locations.filter((location) => location.isActive !== false);
+    const currentLocation = profile?.location;
+
+    if (
+      currentLocation &&
+      typeof currentLocation === 'object' &&
+      getId(currentLocation) &&
+      !activeLocations.some((location) => getId(location) === getId(currentLocation))
+    ) {
+      return [currentLocation, ...activeLocations];
+    }
+
+    return activeLocations;
+  }, [locations, profile]);
+
+  function handleChange(event) {
+    const { name, value } = event.target;
+    setForm((current) => ({
+      ...current,
+      [name]: value
+    }));
+    setFormError('');
+    setNotice('');
+  }
+
+  async function handleSubmit(event) {
+    event.preventDefault();
+    setFormError('');
+    setNotice('');
+
+    const name = form.name.trim();
+    if (name.length < 2) {
+      setFormError('El nombre debe tener al menos 2 caracteres.');
+      return;
+    }
+
+    const payload = {};
+    if (name !== (profile?.name || '')) {
+      payload.name = name;
+    }
+
+    const phone = form.phone.trim() || null;
+    if (phone !== (profile?.phone || null)) {
+      payload.phone = phone;
+    }
+
+    if (form.location !== getId(profile?.location)) {
+      payload.location = form.location || null;
+    }
+
+    if (!Object.keys(payload).length) {
+      setNotice('No hay cambios que guardar.');
+      return;
+    }
+
+    setSaving(true);
+    try {
+      await updateProfile(payload);
+      setNotice('Tu perfil se ha actualizado correctamente.');
+    } catch (error) {
+      setFormError(error.message || 'No se pudo actualizar el perfil.');
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  if (!profile && profileLoading) {
+    return <Skeleton variant="form" count={4} />;
+  }
+
+  if (!profile) {
+    return (
+      <section className="profile-page">
+        <Link className="back-link" to={ROUTES.adminProducts}>← Volver a productos</Link>
+        <div className="page-header compact">
+          <div>
+            <p className="eyebrow">CUENTA</p>
+            <h1>Mi perfil</h1>
+          </div>
+        </div>
+        <ErrorMessage message={profileError || 'No se ha podido cargar tu perfil.'} />
+        <button
+          type="button"
+          className="button"
+          onClick={() => loadProfile().catch(() => {})}
+          disabled={profileLoading}
+        >
+          {profileLoading ? 'Cargando…' : 'Reintentar'}
+        </button>
+      </section>
+    );
+  }
+
+  const displayName = profile.name || currentUser?.email || 'Administrador';
+
+  return (
+    <section className="profile-page">
+      <Link className="back-link" to={ROUTES.adminProducts}>← Volver a productos</Link>
+
+      <div className="page-header compact">
+        <div>
+          <p className="eyebrow">CUENTA</p>
+          <h1>Mi perfil</h1>
+          <p className="muted">Consulta y actualiza la información de tu perfil.</p>
+        </div>
+      </div>
+
+      <section className="card profile-summary">
+        <div className="profile-avatar-large" aria-hidden="true">
+          {getInitials(displayName)}
+        </div>
+        <div className="profile-summary-copy">
+          <h2>{displayName}</h2>
+          <p>{currentUser?.email || 'Correo electrónico no disponible'}</p>
+          <span className="profile-role">{getRoleLabel(currentUser?.role)}</span>
+        </div>
+      </section>
+
+      <ErrorMessage message={formError || profileError} />
+      {notice && <div className="alert profile-success" role="status">{notice}</div>}
+
+      <form className="card form-card profile-form" onSubmit={handleSubmit}>
+        <div className="profile-section-heading">
+          <div>
+            <h2>Información personal</h2>
+            <p className="muted">Estos datos pertenecen a tu perfil.</p>
+          </div>
+        </div>
+
+        <div className="form-grid">
+          <label>
+            <span>Nombre completo *</span>
+            <input
+              type="text"
+              name="name"
+              value={form.name}
+              onChange={handleChange}
+              minLength={2}
+              maxLength={120}
+              required
+            />
+          </label>
+
+          <label>
+            <span>Teléfono</span>
+            <input
+              type="tel"
+              name="phone"
+              value={form.phone}
+              onChange={handleChange}
+              maxLength={40}
+              placeholder="Añade tu teléfono"
+            />
+          </label>
+
+          <label className="full-width">
+            <span>Ubicación</span>
+            <select
+              name="location"
+              value={form.location}
+              onChange={handleChange}
+              disabled={locationsLoading || (locations.length === 0 && !profile.location)}
+            >
+              <option value="">Sin ubicación</option>
+              {locationOptions.map((location) => (
+                <option
+                  key={location._id}
+                  value={location._id}
+                  disabled={location.isActive === false}
+                >
+                  {getLocationLabel(location)}{location.isActive === false ? ' (inactiva)' : ''}
+                </option>
+              ))}
+            </select>
+            {locationsLoading && <small className="hint">Cargando ubicaciones…</small>}
+            {!locationsLoading && locationsError && (
+              <small className="field-error">
+                No se pudieron cargar las ubicaciones: {locationsError}
+              </small>
+            )}
+          </label>
+        </div>
+
+        <div className="profile-section-heading profile-account-heading">
+          <div>
+            <h2>Información de la cuenta</h2>
+            <p className="muted">Estos datos identifican tu acceso al panel.</p>
+          </div>
+        </div>
+
+        <div className="form-grid">
+          <label>
+            <span>Correo electrónico</span>
+            <input type="email" value={currentUser?.email || ''} readOnly />
+            <small className="hint">El correo no se modifica desde el perfil.</small>
+          </label>
+          <label>
+            <span>Rol</span>
+            <input type="text" value={getRoleLabel(currentUser?.role)} readOnly />
+            <small className="hint">El rol se gestiona desde administración de usuarios.</small>
+          </label>
+        </div>
+
+        <div className="form-actions">
+          <button
+            type="button"
+            className="button button-ghost"
+            onClick={() => {
+              setForm({
+                name: profile.name || '',
+                phone: profile.phone || '',
+                location: getId(profile.location)
+              });
+              setFormError('');
+              setNotice('');
+            }}
+            disabled={saving}
+          >
+            Descartar cambios
+          </button>
+          <button type="submit" disabled={saving || profileLoading}>
+            {saving ? 'Guardando…' : 'Guardar cambios'}
+          </button>
+        </div>
+      </form>
+    </section>
+  );
+}

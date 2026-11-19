@@ -33,7 +33,10 @@ function ProductRow({
   onSoftDelete,
   onRestore
 }) {
-  const variant = product.variants?.[0];
+  const activeVariants = (product.variants || []).filter((item) => item.isActive !== false && item.status === 'available');
+  const lowestPrice = activeVariants.length
+    ? Math.min(...activeVariants.map((item) => Number(item.price) || 0))
+    : null;
   const image = product.images?.[0]?.url;
   const category = product.category?.name || 'Sin categoría';
   const seller = product.seller?.displayName || product.seller?.user?.name || 'Sin vendedor';
@@ -65,7 +68,7 @@ function ProductRow({
       </td>
 
       <td className="admin-price">
-        {variant ? PRICE_FORMAT.format(Number(variant.price) || 0) : '—'}
+        {lowestPrice === null ? '—' : `Desde ${PRICE_FORMAT.format(lowestPrice)}`}
       </td>
 
       <td>
@@ -121,6 +124,9 @@ function ProductRow({
         <div className="admin-actions">
           {!deleted && (
             <>
+              <Link
+                className="admin-action admin-action-secondary"
+                to={ROUTES.productDetail(product._id)}>Ver</Link>
               <Link
                 className="admin-action admin-action-secondary"
                 to={ROUTES.productEdit(product._id)}>Editar</Link>

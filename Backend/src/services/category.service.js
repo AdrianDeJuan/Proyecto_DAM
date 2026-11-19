@@ -5,6 +5,8 @@ const imageRepository = require('../repositories/image.repository');
 const { Product } = require('../models/product.model');
 const { generateSlug } = require('../utils/slug.util');
 const AppError = require('../utils/app-error');
+const Variant = require('../models/variant.model');
+const { validateAttributeDefinitions, validateAttributeValues } = require('../utils/attribute.util');
 
 const hasOwn = (object, field) => Object.prototype.hasOwnProperty.call(object, field);
 
@@ -104,7 +106,9 @@ class CategoryService {
 
     const data = {
       ...payload,
-      name: payload.name.trim()
+      name: payload.name.trim(),
+      productAttributes: validateAttributeDefinitions(payload.productAttributes || [], 'productAttributes'),
+      variantAttributes: validateAttributeDefinitions(payload.variantAttributes || [], 'variantAttributes')
     };
 
     if (await categoryRepository.nameExists(data.name)) {
@@ -154,6 +158,16 @@ class CategoryService {
 
     if (data.isActive === false) {
       await this.#assertNoProducts(id);
+    }
+
+    if (hasOwn(data, 'productAttributes')) {
+      data.productAttributes = validateAttributeDefinitions(data.productAttributes, 'productAttributes');
+      await this.#assertExistingProductAttributesFit(id, data.productAttributes);
+    }
+
+    if (hasOwn(data, 'variantAttributes')) {
+      data.variantAttributes = validateAttributeDefinitions(data.variantAttributes, 'variantAttributes');
+      await this.#assertExistingVariantAttributesFit(id, data.variantAttributes);
     }
 
     try {
@@ -218,6 +232,46 @@ class CategoryService {
     return requireCategory(await this.#withImages(category));
   }
 
+  async #assertExistingProductAttributesFit(categoryId, definitions) {
+    const products = await Product.find({ category: categoryId, deletedAt: null })
+      .select('name attributes')
+      .lean();
+
+    for (const product of products) {
+      try {
+        validateAttributeValues(product.attributes || {}, definitions, `atributos del producto ${product.name}`);
+      } catch (error) {
+        throw new AppError(
+          `No se pueden cambiar los atributos de producto: revisa el producto "${product.name}" (${error.message}).`,
+          409,
+          'CATEGORY_ATTRIBUTES_IN_USE'
+        );
+      }
+    }
+  }
+
+  async #assertExistingVariantAttributesFit(categoryId, definitions) {
+    const products = await Product.find({ category: categoryId, deletedAt: null })
+      .select('_id name')
+      .lean();
+    const productIds = products.map((product) => product._id);
+    const variants = await Variant.find({ product: { $in: productIds }, deletedAt: null })
+      .select('sku attributes')
+      .lean();
+
+    for (const variant of variants) {
+      try {
+        validateAttributeValues(variant.attributes || {}, definitions, `atributos de la variante ${variant.sku}`);
+      } catch (error) {
+        throw new AppError(
+          `No se pueden cambiar los atributos de variante: revisa la variante "${variant.sku}" (${error.message}).`,
+          409,
+          'CATEGORY_ATTRIBUTES_IN_USE'
+        );
+      }
+    }
+  }
+
   async #assertNoProducts(categoryId) {
     const hasProducts = await Product.exists({
       category: categoryId,
@@ -251,6 +305,8 @@ class CategoryService {
       'name',
       'slug',
       'description',
+      'productAttributes',
+      'variantAttributes',
       'isActive'
     ];
     const unknown = Object.keys(payload).filter(
@@ -312,6 +368,12 @@ class CategoryService {
         400,
         'VALIDATION_ERROR'
       );
+    }
+
+    for (const field of ['productAttributes', 'variantAttributes']) {
+      if (payload[field] !== undefined) {
+        validateAttributeDefinitions(payload[field], field);
+      }
     }
 
     if (
