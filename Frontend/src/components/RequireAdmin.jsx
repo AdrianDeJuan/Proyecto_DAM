@@ -31,7 +31,7 @@ export default function RequireAdmin({ children }) {
   if (String(currentUser.role).toLowerCase() !== 'admin') {
     return (
       <Navigate
-        to="/login"
+        to="/"
         replace
       />
     );

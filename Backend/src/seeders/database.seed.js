@@ -11,14 +11,15 @@ const Profile = require('../models/profile.model');
 const Seller = require('../models/seller.model');
 const { Product } = require('../models/product.model');
 const Variant = require('../models/variant.model');
-const productService = require('../services/product.service');
-const variantService = require('../services/variant.service');
 const Image = require('../models/image.model');
 const RevokeToken = require('../models/revoke_token.model');
+const productService = require('../services/product.service');
+const variantService = require('../services/variant.service');
+const imageService = require('../services/image.service');
 const { hashPassword, validatePassword } = require('../utils/password.util');
 
-const collections = [
-  RevokeToken,
+// RevokeToken se conserva siempre: un reset de datos no debe reactivar JWT revocados.
+const collectionsToReset = [
   Image,
   Variant,
   Product,
@@ -29,6 +30,9 @@ const collections = [
   Location,
   Role
 ];
+
+const imageUrl = (photoId) =>
+  `https://images.unsplash.com/${photoId}?auto=format&fit=crop&w=1000&q=82`;
 
 const validateSeedConfiguration = () => {
   const email = process.env.SEED_ADMIN_EMAIL?.trim().toLowerCase();
@@ -49,10 +53,10 @@ const validateSeedConfiguration = () => {
 };
 
 const clearDatabase = async () => {
-  console.log('⚠️  Eliminando los documentos de las colecciones de ReVendia...');
+  console.log('⚠️  Reiniciando los datos de demostración de ReVendia...');
 
   const results = await Promise.all(
-    collections.map((Model) => Model.deleteMany({}))
+    collectionsToReset.map((Model) => Model.deleteMany({}))
   );
 
   const deletedCount = results.reduce(
@@ -60,35 +64,86 @@ const clearDatabase = async () => {
     0
   );
 
-  console.log(`✅ Base de datos vaciada (${deletedCount} documentos eliminados).`);
+  console.log(`✅ Colecciones de datos reiniciadas (${deletedCount} documentos eliminados).`);
+  console.log('🔐 La colección RevokeToken no se ha modificado.');
+};
+
+const createEntityImages = async (entityType, entityId, urls = []) => {
+  for (const [index, url] of urls.entries()) {
+    await imageService.create({
+      url,
+      entityType,
+      entityId,
+      isMain: index === 0,
+      order: index,
+      isActive: true
+    });
+  }
+};
+
+const createSeller = async ({ role, location, displayName, email }) => {
+  // El vendedor de demostración no tiene una contraseña conocida ni se usa para login.
+  const randomPassword = randomBytes(32).toString('hex');
+  const user = await User.create({
+    email,
+    passwordHash: await hashPassword(randomPassword),
+    role: role._id,
+    status: 'active',
+    isActive: true,
+    deletedAt: null
+  });
+
+  await Profile.create({
+    user: user._id,
+    name: displayName,
+    phone: null,
+    location: location._id,
+    deletedAt: null
+  });
+
+  return Seller.create({
+    user: user._id,
+    displayName,
+    bio: `Cuenta de demostración de ${displayName}.`,
+    trustScore: 95,
+    trustLevel: 'verificado',
+    totalSales: 0,
+    isVerified: true,
+    isActive: true,
+    deletedAt: null
+  });
 };
 
 const createDemoProduct = async ({
-  name,
-  description,
+  definition,
   category,
   seller,
-  location,
-  attributes = {},
-  variants: variantExamples
+  location
 }) => {
   const product = await productService.create({
-    name,
-    description,
+    name: definition.name,
+    description: definition.description,
     category: category._id,
     seller: seller._id,
     location: location._id,
-    attributes
+    attributes: definition.attributes || {}
   });
 
-  const variants = [];
-  for (const example of variantExamples) {
-    variants.push(await variantService.create({
+  await createEntityImages('Product', product._id, definition.images || []);
+
+  const createdVariants = [];
+
+  for (const variantDefinition of definition.variants) {
+    const { images: variantImages = [], ...variantPayload } = variantDefinition;
+    const variant = await variantService.create({
       product: product._id,
-      ...example,
+      ...variantPayload,
       status: 'available',
       isActive: true
-    }));
+    });
+
+    createdVariants.push(variant);
+    await createEntityImages('Variant', variant._id, variantImages);
   }
 
   await productService.changeStatus(product._id, 'available');
@@ -98,12 +153,385 @@ const createDemoProduct = async ({
     .populate('variants')
     .lean();
 
-  if (!savedProduct || savedProduct.variants.length !== variantExamples.length) {
-    throw new Error(`No se pudieron verificar las variantes del producto "${name}".`);
+  if (!savedProduct || savedProduct.variants.length !== definition.variants.length) {
+    throw new Error(`No se pudieron verificar las variantes del producto "${definition.name}".`);
   }
 
-  return { product: savedProduct, variants };
+  return {
+    product: savedProduct,
+    variants: createdVariants
+  };
 };
+
+const categoryDefinitions = [
+  {
+    key: 'clothing',
+    name: 'Ropa',
+    slug: 'ropa',
+    description: 'Prendas y complementos para vestir en el día a día.',
+    image: imageUrl('photo-1521572163474-6864f9cf17ab'),
+    productAttributes: [
+      { key: 'brand', label: 'Marca', type: 'text', required: true },
+      { key: 'gender', label: 'Público', type: 'select', required: false, options: ['Hombre', 'Mujer', 'Unisex'] }
+    ],
+    variantAttributes: [
+      { key: 'color', label: 'Color', type: 'select', required: true, options: ['Negro', 'Blanco', 'Azul', 'Verde', 'Gris', 'Beige'] },
+      { key: 'size', label: 'Talla', type: 'select', required: true, options: ['XS', 'S', 'M', 'L', 'XL', 'XXL', '32', '34', '36'] },
+      { key: 'material', label: 'Material', type: 'select', required: true, options: ['Algodón', 'Poliéster', 'Denim', 'Lana', 'Nylon'] }
+    ],
+    products: [
+      {
+        name: 'Camiseta esencial',
+        description: 'Camiseta de corte regular, suave y fácil de combinar.',
+        attributes: { brand: 'ReVendia Basics', gender: 'Unisex' },
+        images: [imageUrl('photo-1521572163474-6864f9cf17ab'), imageUrl('photo-1503341504253-dff4815485f1')],
+        variants: [
+          { attributes: { color: 'Blanco', size: 'M', material: 'Algodón' }, price: 14.9, stock: 24, images: [imageUrl('photo-1521572163474-6864f9cf17ab')] },
+          { attributes: { color: 'Negro', size: 'M', material: 'Algodón' }, price: 14.9, stock: 18 },
+          { attributes: { color: 'Verde', size: 'L', material: 'Algodón' }, price: 15.9, stock: 9 }
+        ]
+      },
+      {
+        name: 'Sudadera urbana',
+        description: 'Sudadera cómoda con interior cálido y acabado contemporáneo.',
+        attributes: { brand: 'North Studio', gender: 'Unisex' },
+        images: [imageUrl('photo-1556821840-3a63f95609a7')],
+        variants: [
+          { attributes: { color: 'Gris', size: 'L', material: 'Algodón' }, price: 34.5, stock: 12 },
+          { attributes: { color: 'Negro', size: 'M', material: 'Poliéster' }, price: 32.9, stock: 7 }
+        ]
+      },
+      {
+        name: 'Vaqueros rectos',
+        description: 'Pantalón vaquero de corte recto y tejido resistente.',
+        attributes: { brand: 'Denim Works', gender: 'Unisex' },
+        images: [imageUrl('photo-1542272604-787c3835535d')],
+        variants: [
+          { attributes: { color: 'Azul', size: '32', material: 'Denim' }, price: 39.9, stock: 10 },
+          { attributes: { color: 'Azul', size: '34', material: 'Denim' }, price: 39.9, stock: 6 }
+        ]
+      },
+      {
+        name: 'Chaqueta ligera',
+        description: 'Chaqueta ligera para entretiempo con diseño minimalista.',
+        attributes: { brand: 'Urban Field', gender: 'Unisex' },
+        images: [imageUrl('photo-1539109136881-3be0616acf4b')],
+        variants: [
+          { attributes: { color: 'Beige', size: 'M', material: 'Nylon' }, price: 54, stock: 5 },
+          { attributes: { color: 'Negro', size: 'L', material: 'Nylon' }, price: 54, stock: 8 }
+        ]
+      }
+    ]
+  },
+  {
+    key: 'electronics',
+    name: 'Electrónica',
+    slug: 'electronica',
+    description: 'Dispositivos y accesorios tecnológicos para el día a día.',
+    image: imageUrl('photo-1505740420928-5e560c06d30e'),
+    productAttributes: [
+      { key: 'brand', label: 'Marca', type: 'text', required: true },
+      { key: 'model', label: 'Modelo', type: 'text', required: true },
+      { key: 'operatingSystem', label: 'Sistema operativo', type: 'select', required: false, options: ['Android', 'iOS', 'Windows', 'Otro'] },
+      { key: 'refurbished', label: 'Reacondicionado', type: 'boolean', required: false }
+    ],
+    variantAttributes: [
+      { key: 'color', label: 'Color', type: 'select', required: true, options: ['Negro', 'Blanco', 'Plata', 'Azul', 'Grafito'] },
+      { key: 'storage', label: 'Almacenamiento', type: 'select', required: false, options: ['64 GB', '128 GB', '256 GB', '512 GB', '1 TB'] },
+      { key: 'ram', label: 'Memoria RAM (GB)', type: 'number', required: false }
+    ],
+    products: [
+      {
+        name: 'Smartphone Nova X',
+        description: 'Smartphone de alto rendimiento con pantalla de gran definición.',
+        attributes: { brand: 'Nova', model: 'X5', operatingSystem: 'Android', refurbished: false },
+        images: [imageUrl('photo-1511707171634-5f897ff02aa9')],
+        variants: [
+          { attributes: { color: 'Negro', storage: '128 GB', ram: 8 }, price: 329, stock: 8, images: [imageUrl('photo-1511707171634-5f897ff02aa9')] },
+          { attributes: { color: 'Azul', storage: '256 GB', ram: 12 }, price: 379, stock: 5 },
+          { attributes: { color: 'Plata', storage: '512 GB', ram: 12 }, price: 419, stock: 3 }
+        ]
+      },
+      {
+        name: 'Auriculares Studio',
+        description: 'Auriculares inalámbricos con sonido equilibrado y diseño plegable.',
+        attributes: { brand: 'SoundLab', model: 'Studio One', refurbished: false },
+        images: [imageUrl('photo-1505740420928-5e560c06d30e')],
+        variants: [
+          { attributes: { color: 'Negro' }, price: 89.9, stock: 14 },
+          { attributes: { color: 'Blanco' }, price: 89.9, stock: 11 }
+        ]
+      },
+      {
+        name: 'Portátil Air 14',
+        description: 'Portátil ligero para trabajar, estudiar y crear desde cualquier lugar.',
+        attributes: { brand: 'Aster', model: 'Air 14', operatingSystem: 'Windows', refurbished: false },
+        images: [imageUrl('photo-1496181133206-80ce9b88a853')],
+        variants: [
+          { attributes: { color: 'Plata', storage: '512 GB', ram: 16 }, price: 899, stock: 4 },
+          { attributes: { color: 'Grafito', storage: '1 TB', ram: 32 }, price: 1099, stock: 3 }
+        ]
+      },
+      {
+        name: 'Reloj inteligente Active',
+        description: 'Reloj inteligente con seguimiento de actividad y pantalla táctil.',
+        attributes: { brand: 'Pulse', model: 'Active 2', operatingSystem: 'Otro', refurbished: false },
+        images: [imageUrl('photo-1523275335684-37898b6baf30')],
+        variants: [
+          { attributes: { color: 'Negro' }, price: 119, stock: 10 },
+          { attributes: { color: 'Azul' }, price: 119, stock: 7 }
+        ]
+      }
+    ]
+  },
+  {
+    key: 'books',
+    name: 'Libros',
+    slug: 'libros',
+    description: 'Lecturas, novelas y libros para aprender y descubrir.',
+    image: imageUrl('photo-1544947950-fa07a98d237f'),
+    productAttributes: [
+      { key: 'author', label: 'Autor', type: 'text', required: true },
+      { key: 'publisher', label: 'Editorial', type: 'text', required: false },
+      { key: 'language', label: 'Idioma', type: 'select', required: true, options: ['Español', 'Valenciano', 'Inglés', 'Francés'] },
+      { key: 'summary', label: 'Sinopsis', type: 'textarea', required: false }
+    ],
+    variantAttributes: [
+      { key: 'format', label: 'Formato', type: 'select', required: true, options: ['Tapa dura', 'Tapa blanda', 'Digital'] },
+      { key: 'edition', label: 'Edición', type: 'number', required: false }
+    ],
+    products: [
+      {
+        name: 'El arte de empezar',
+        description: 'Una lectura práctica sobre creatividad, proyectos e ideas.',
+        attributes: { author: 'Clara Montes', publisher: 'Norte Editorial', language: 'Español', summary: 'Ideas y herramientas para convertir proyectos en realidades.' },
+        images: [imageUrl('photo-1544947950-fa07a98d237f')],
+        variants: [
+          { attributes: { format: 'Tapa blanda', edition: 1 }, price: 19.5, stock: 16 },
+          { attributes: { format: 'Digital', edition: 1 }, price: 8.9, stock: 50 }
+        ]
+      },
+      {
+        name: 'Viaje al centro del océano',
+        description: 'Una aventura ilustrada para descubrir los secretos del mar.',
+        attributes: { author: 'Marina Soler', publisher: 'Brújula', language: 'Español', summary: 'Un recorrido por los ecosistemas y criaturas marinas.' },
+        images: [imageUrl('photo-1532012197267-da84d127e765')],
+        variants: [
+          { attributes: { format: 'Tapa dura', edition: 1 }, price: 24, stock: 9 },
+          { attributes: { format: 'Tapa blanda', edition: 2 }, price: 18, stock: 13 }
+        ]
+      },
+      {
+        name: 'Pequeñas historias',
+        description: 'Colección de relatos breves para disfrutar sin prisas.',
+        attributes: { author: 'Daniel Ferrer', publisher: 'Letras Vivas', language: 'Valenciano', summary: 'Relatos cotidianos sobre viajes, memoria y amistad.' },
+        images: [imageUrl('photo-1512820790803-83ca734da794')],
+        variants: [
+          { attributes: { format: 'Tapa blanda', edition: 1 }, price: 14, stock: 20 },
+          { attributes: { format: 'Digital', edition: 1 }, price: 6.5, stock: 40 }
+        ]
+      },
+      {
+        name: 'Atlas de lugares sorprendentes',
+        description: 'Un atlas visual para inspirar nuevos viajes y descubrimientos.',
+        attributes: { author: 'Lucía Vidal', publisher: 'Mapa Abierto', language: 'Español', summary: 'Lugares singulares y paisajes de todo el mundo.' },
+        images: [imageUrl('photo-1507842217343-583bb7270b66')],
+        variants: [
+          { attributes: { format: 'Tapa dura', edition: 1 }, price: 29.9, stock: 6 },
+          { attributes: { format: 'Tapa blanda', edition: 1 }, price: 22.9, stock: 10 }
+        ]
+      }
+    ]
+  },
+  {
+    key: 'home',
+    name: 'Hogar',
+    slug: 'hogar',
+    description: 'Muebles y objetos para crear espacios cómodos y personales.',
+    image: imageUrl('photo-1503602642458-232111445657'),
+    productAttributes: [
+      { key: 'brand', label: 'Marca', type: 'text', required: false },
+      { key: 'room', label: 'Estancia', type: 'select', required: true, options: ['Salón', 'Dormitorio', 'Cocina', 'Despacho', 'Exterior'] }
+    ],
+    variantAttributes: [
+      { key: 'color', label: 'Color', type: 'select', required: true, options: ['Blanco', 'Negro', 'Roble', 'Gris', 'Verde'] },
+      { key: 'material', label: 'Material', type: 'select', required: false, options: ['Madera', 'Metal', 'Algodón', 'Vidrio', 'Cerámica'] },
+      { key: 'dimensions', label: 'Dimensiones', type: 'text', required: false }
+    ],
+    products: [
+      {
+        name: 'Lámpara de sobremesa Nórdica',
+        description: 'Lámpara de luz cálida para crear un ambiente acogedor.',
+        attributes: { brand: 'Luma Home', room: 'Dormitorio' },
+        images: [imageUrl('photo-1507473885765-e6ed057f782c')],
+        variants: [
+          { attributes: { color: 'Blanco', material: 'Metal', dimensions: '32 cm' }, price: 32, stock: 12 },
+          { attributes: { color: 'Negro', material: 'Metal', dimensions: '32 cm' }, price: 32, stock: 8 }
+        ]
+      },
+      {
+        name: 'Silla de diseño Natural',
+        description: 'Silla de líneas sencillas con estructura resistente.',
+        attributes: { brand: 'Casa Forma', room: 'Salón' },
+        images: [imageUrl('photo-1503602642458-232111445657')],
+        variants: [
+          { attributes: { color: 'Roble', material: 'Madera', dimensions: '45 x 82 cm' }, price: 74, stock: 6 },
+          { attributes: { color: 'Negro', material: 'Metal', dimensions: '45 x 82 cm' }, price: 69, stock: 5 }
+        ]
+      },
+      {
+        name: 'Mesa auxiliar Compact',
+        description: 'Mesa auxiliar compacta para espacios pequeños.',
+        attributes: { brand: 'Forma Viva', room: 'Salón' },
+        images: [imageUrl('photo-1493663284031-b7e3aefcae8e')],
+        variants: [
+          { attributes: { color: 'Roble', material: 'Madera', dimensions: '40 x 40 cm' }, price: 49.9, stock: 7 },
+          { attributes: { color: 'Blanco', material: 'Madera', dimensions: '40 x 40 cm' }, price: 49.9, stock: 9 }
+        ]
+      },
+      {
+        name: 'Sofá modular Relax',
+        description: 'Sofá modular de líneas suaves pensado para descansar.',
+        attributes: { brand: 'Habitat Lab', room: 'Salón' },
+        images: [imageUrl('photo-1555041469-a586c61ea9bc')],
+        variants: [
+          { attributes: { color: 'Gris', material: 'Algodón', dimensions: '210 cm' }, price: 649, stock: 2 },
+          { attributes: { color: 'Verde', material: 'Algodón', dimensions: '210 cm' }, price: 669, stock: 1 }
+        ]
+      }
+    ]
+  },
+  {
+    key: 'sports',
+    name: 'Deportes',
+    slug: 'deportes',
+    description: 'Material y accesorios para mantenerte en movimiento.',
+    image: imageUrl('photo-1542291026-7eec264c27ff'),
+    productAttributes: [
+      { key: 'brand', label: 'Marca', type: 'text', required: true },
+      { key: 'sport', label: 'Deporte', type: 'select', required: true, options: ['Running', 'Fitness', 'Yoga', 'Ciclismo'] }
+    ],
+    variantAttributes: [
+      { key: 'color', label: 'Color', type: 'select', required: true, options: ['Negro', 'Blanco', 'Rojo', 'Azul', 'Verde'] },
+      { key: 'size', label: 'Talla', type: 'select', required: false, options: ['Única', 'S', 'M', 'L', 'XL', '40', '41', '42', '43', '44'] }
+    ],
+    products: [
+      {
+        name: 'Zapatillas Running Sprint',
+        description: 'Zapatillas ligeras para entrenamientos y carreras urbanas.',
+        attributes: { brand: 'Sprint Co.', sport: 'Running' },
+        images: [imageUrl('photo-1542291026-7eec264c27ff')],
+        variants: [
+          { attributes: { color: 'Rojo', size: '42' }, price: 89, stock: 6 },
+          { attributes: { color: 'Negro', size: '43' }, price: 89, stock: 4 }
+        ]
+      },
+      {
+        name: 'Esterilla Yoga Balance',
+        description: 'Esterilla antideslizante para sesiones de yoga y movilidad.',
+        attributes: { brand: 'Balance Studio', sport: 'Yoga' },
+        images: [imageUrl('photo-1518611012118-696072aa579a')],
+        variants: [
+          { attributes: { color: 'Verde', size: 'Única' }, price: 28, stock: 15 },
+          { attributes: { color: 'Azul', size: 'Única' }, price: 28, stock: 11 }
+        ]
+      },
+      {
+        name: 'Mancuernas ajustables',
+        description: 'Juego compacto de mancuernas para entrenar en casa.',
+        attributes: { brand: 'Core Fitness', sport: 'Fitness' },
+        images: [imageUrl('photo-1517836357463-d25dfeac3438')],
+        variants: [
+          { attributes: { color: 'Negro', size: 'Única' }, price: 42, stock: 8 },
+          { attributes: { color: 'Rojo', size: 'Única' }, price: 44, stock: 5 }
+        ]
+      },
+      {
+        name: 'Mochila deportiva Trail',
+        description: 'Mochila ligera con compartimentos para entrenamientos y excursiones.',
+        attributes: { brand: 'Trail Works', sport: 'Ciclismo' },
+        images: [imageUrl('photo-1553062407-98eeb64c6a62')],
+        variants: [
+          { attributes: { color: 'Negro', size: 'Única' }, price: 59, stock: 7 },
+          { attributes: { color: 'Azul', size: 'Única' }, price: 59, stock: 6 }
+        ]
+      }
+    ]
+  },
+  {
+    key: 'accessories',
+    name: 'Accesorios',
+    slug: 'accesorios',
+    description: 'Complementos para completar tu estilo y organizar tu día.',
+    image: imageUrl('photo-1553062407-98eeb64c6a62'),
+    productAttributes: [
+      { key: 'brand', label: 'Marca', type: 'text', required: true },
+      { key: 'type', label: 'Tipo', type: 'select', required: true, options: ['Mochila', 'Bolso', 'Cartera', 'Gafas'] }
+    ],
+    variantAttributes: [
+      { key: 'color', label: 'Color', type: 'select', required: true, options: ['Negro', 'Marrón', 'Beige', 'Azul', 'Verde'] },
+      { key: 'material', label: 'Material', type: 'select', required: false, options: ['Piel', 'Lona', 'Poliéster', 'Nylon'] },
+      { key: 'size', label: 'Tamaño', type: 'select', required: false, options: ['Pequeño', 'Mediano', 'Grande', 'Único'] }
+    ],
+    products: [
+      {
+        name: 'Mochila urbana Everyday',
+        description: 'Mochila versátil con espacio para portátil y objetos personales.',
+        attributes: { brand: 'Everyday Goods', type: 'Mochila' },
+        images: [imageUrl('photo-1553062407-98eeb64c6a62')],
+        variants: [
+          { attributes: { color: 'Negro', material: 'Nylon', size: 'Mediano' }, price: 48, stock: 12 },
+          { attributes: { color: 'Beige', material: 'Lona', size: 'Mediano' }, price: 48, stock: 8 }
+        ]
+      },
+      {
+        name: 'Bolso bandolera City',
+        description: 'Bolso bandolera compacto para llevar lo imprescindible.',
+        attributes: { brand: 'Atelier Norte', type: 'Bolso' },
+        images: [imageUrl('photo-1523381210434-271e8be1f52b')],
+        variants: [
+          { attributes: { color: 'Marrón', material: 'Piel', size: 'Pequeño' }, price: 62, stock: 5 },
+          { attributes: { color: 'Negro', material: 'Piel', size: 'Pequeño' }, price: 62, stock: 7 }
+        ]
+      },
+      {
+        name: 'Cartera compacta',
+        description: 'Cartera ligera con compartimentos para tarjetas y documentos.',
+        attributes: { brand: 'Minimal Craft', type: 'Cartera' },
+        images: [imageUrl('photo-1523275335684-37898b6baf30')],
+        variants: [
+          { attributes: { color: 'Negro', material: 'Piel', size: 'Único' }, price: 29, stock: 14 },
+          { attributes: { color: 'Marrón', material: 'Piel', size: 'Único' }, price: 29, stock: 10 }
+        ]
+      },
+      {
+        name: 'Gafas de sol Horizon',
+        description: 'Gafas de sol de inspiración clásica con montura ligera.',
+        attributes: { brand: 'Horizon Lab', type: 'Gafas' },
+        images: [imageUrl('photo-1511499767150-a48a237f0083')],
+        variants: [
+          { attributes: { color: 'Negro', material: 'Poliéster', size: 'Único' }, price: 39, stock: 9 },
+          { attributes: { color: 'Verde', material: 'Poliéster', size: 'Único' }, price: 39, stock: 6 }
+        ]
+      }
+    ]
+  }
+];
+
+const locationDefinitions = [
+  { city: 'Valencia', street: 'Calle Colón', postalCode: '46004' },
+  { city: 'Madrid', street: 'Calle de Alcalá', postalCode: '28014' },
+  { city: 'Barcelona', street: 'Carrer de Mallorca', postalCode: '08013' },
+  { city: 'Sevilla', street: 'Avenida de la Constitución', postalCode: '41004' },
+  { city: 'Bilbao', street: 'Gran Vía', postalCode: '48011' }
+];
+
+const sellerDefinitions = [
+  { displayName: 'Atelier Norte', email: 'atelier.norte@revendia.local' },
+  { displayName: 'Tienda Urbana', email: 'tienda.urbana@revendia.local' },
+  { displayName: 'Casa y Forma', email: 'casa.forma@revendia.local' },
+  { displayName: 'Mercado Circular', email: 'mercado.circular@revendia.local' }
+];
 
 const seedDatabase = async () => {
   try {
@@ -120,6 +548,8 @@ const seedDatabase = async () => {
 
     await connectDB();
     console.log(`📡 Conectado a MongoDB: ${mongoose.connection.name}`);
+
+    const preservedRevokedTokens = await RevokeToken.countDocuments({});
     await clearDatabase();
 
     const [adminRole, buyerRole, sellerRole] = await Role.create([
@@ -139,88 +569,48 @@ const seedDatabase = async () => {
       },
       {
         name: 'seller',
-        description: 'Usuario vendedor habilitado para publicar',
+        description: 'Vendedor habilitado para publicar productos',
         permissions: ['product:read', 'product:create', 'product:update', 'product:delete'],
         isActive: true,
         deletedAt: null
       }
     ]);
 
-    const defaultLocation = await Location.create({
-      city: 'Valencia',
-      street: 'Punto de encuentro por definir',
-      postalCode: '46000',
-      isActive: true,
-      deletedAt: null
-    });
+    const locations = await Location.create(
+      locationDefinitions.map((location) => ({
+        ...location,
+        isActive: true,
+        deletedAt: null
+      }))
+    );
 
-    const [generalCategory, clothingCategory, electronicsCategory, booksCategory] = await Category.create([
-      {
-        name: 'General',
-        slug: 'general',
-        description: 'Categoría sin atributos específicos predefinidos.',
-        productAttributes: [],
-        variantAttributes: [],
+    const categories = await Category.create(
+      categoryDefinitions.map((definition) => ({
+        name: definition.name,
+        slug: definition.slug,
+        description: definition.description,
+        productAttributes: definition.productAttributes,
+        variantAttributes: definition.variantAttributes,
         isActive: true,
         deletedAt: null
-      },
-      {
-        name: 'Ropa',
-        slug: 'ropa',
-        description: 'Prendas y complementos de vestir.',
-        productAttributes: [
-          { key: 'brand', label: 'Marca', type: 'text', required: true },
-          { key: 'gender', label: 'Público', type: 'select', required: false, options: ['Hombre', 'Mujer', 'Unisex'] }
-        ],
-        variantAttributes: [
-          { key: 'color', label: 'Color', type: 'select', required: true, options: ['Blanco', 'Negro', 'Azul', 'Rojo'] },
-          { key: 'size', label: 'Talla', type: 'select', required: true, options: ['XS', 'S', 'M', 'L', 'XL'] },
-          { key: 'material', label: 'Material', type: 'select', required: true, options: ['Algodón', 'Poliéster', 'Lana'] }
-        ],
-        isActive: true,
-        deletedAt: null
-      },
-      {
-        name: 'Electrónica',
-        slug: 'electronica',
-        description: 'Dispositivos y accesorios electrónicos.',
-        productAttributes: [
-          { key: 'brand', label: 'Marca', type: 'text', required: true },
-          { key: 'model', label: 'Modelo', type: 'text', required: true },
-          { key: 'operatingSystem', label: 'Sistema operativo', type: 'select', required: false, options: ['Android', 'iOS', 'Windows', 'Otro'] },
-          { key: 'refurbished', label: 'Reacondicionado', type: 'boolean', required: false }
-        ],
-        variantAttributes: [
-          { key: 'color', label: 'Color', type: 'text', required: false },
-          { key: 'storage', label: 'Almacenamiento', type: 'select', required: true, options: ['128 GB', '256 GB', '512 GB', '1 TB'] },
-          { key: 'ram', label: 'Memoria RAM (GB)', type: 'number', required: false }
-        ],
-        isActive: true,
-        deletedAt: null
-      },
-      {
-        name: 'Libros',
-        slug: 'libros',
-        description: 'Libros y publicaciones.',
-        productAttributes: [
-          { key: 'author', label: 'Autor', type: 'text', required: true },
-          { key: 'publisher', label: 'Editorial', type: 'text', required: false },
-          { key: 'language', label: 'Idioma', type: 'select', required: true, options: ['Español', 'Valenciano', 'Inglés', 'Francés'] },
-          { key: 'summary', label: 'Sinopsis', type: 'textarea', required: false }
-        ],
-        variantAttributes: [
-          { key: 'format', label: 'Formato', type: 'select', required: true, options: ['Tapa dura', 'Tapa blanda', 'Digital'] },
-          { key: 'edition', label: 'Edición', type: 'number', required: false }
-        ],
-        isActive: true,
-        deletedAt: null
-      }
-    ]);
+      }))
+    );
 
-    const adminPasswordHash = await hashPassword(adminConfig.password);
+    const categoriesByKey = Object.fromEntries(
+      categoryDefinitions.map((definition, index) => [definition.key, categories[index]])
+    );
+
+    for (let index = 0; index < categoryDefinitions.length; index += 1) {
+      await createEntityImages(
+        'Category',
+        categories[index]._id,
+        [categoryDefinitions[index].image]
+      );
+    }
+
     const admin = await User.create({
       email: adminConfig.email,
-      passwordHash: adminPasswordHash,
+      passwordHash: await hashPassword(adminConfig.password),
       role: adminRole._id,
       status: 'active',
       isActive: true,
@@ -231,114 +621,86 @@ const seedDatabase = async () => {
       user: admin._id,
       name: adminConfig.name,
       phone: null,
-      location: defaultLocation._id,
+      location: locations[0]._id,
       deletedAt: null
     });
 
-    // Usuario vendedor de demostración. Su contraseña se genera aleatoriamente
-    // y no se muestra porque este usuario solo sirve como propietario del producto de prueba.
-    const sellerPasswordHash = await hashPassword(randomBytes(32).toString('hex'));
-    const sellerUser = await User.create({
-      email: 'seller.demo@revendia.local',
-      passwordHash: sellerPasswordHash,
-      role: sellerRole._id,
-      status: 'active',
-      isActive: true,
-      deletedAt: null
-    });
-
-    await Profile.create({
-      user: sellerUser._id,
-      name: 'Vendedor de demostración',
-      phone: null,
-      location: defaultLocation._id,
-      deletedAt: null
-    });
-
-    const seller = await Seller.create({
-      user: sellerUser._id,
-      displayName: 'Tienda ReVendia Demo',
-      bio: 'Vendedor de ejemplo creado por el seeder.',
-      trustScore: 100,
-      trustLevel: 'verificado',
-      totalSales: 0,
-      isVerified: true,
-      isActive: true,
-      deletedAt: null
-    });
-
-    const demoProducts = [];
-
-    demoProducts.push(await createDemoProduct({
-      name: 'Camiseta básica ReVendia',
-      description: 'Producto de demostración de ropa con color, talla y material variables.',
-      category: clothingCategory,
-      seller,
-      location: defaultLocation,
-      attributes: { brand: 'ReVendia', gender: 'Unisex' },
-      variants: [
-        { attributes: { color: 'Blanco', size: 'M', material: 'Algodón' }, price: 15, stock: 20 },
-        { attributes: { color: 'Negro', size: 'M', material: 'Algodón' }, price: 15, stock: 15 },
-        { attributes: { color: 'Azul', size: 'L', material: 'Poliéster' }, price: 17.5, stock: 8 }
-      ]
-    }));
-
-    demoProducts.push(await createDemoProduct({
-      name: 'Smartphone ReVendia X',
-      description: 'Producto de demostración electrónica con almacenamiento y memoria RAM.',
-      category: electronicsCategory,
-      seller,
-      location: defaultLocation,
-      attributes: { brand: 'ReVendia', model: 'RV-X1', operatingSystem: 'Android', refurbished: false },
-      variants: [
-        { attributes: { color: 'Negro', storage: '256 GB', ram: 8 }, price: 299, stock: 5 },
-        { attributes: { color: 'Azul', storage: '512 GB', ram: 12 }, price: 349, stock: 3 }
-      ]
-    }));
-
-    demoProducts.push(await createDemoProduct({
-      name: 'Libro de demostración',
-      description: 'Producto de demostración de libros con formato y edición.',
-      category: booksCategory,
-      seller,
-      location: defaultLocation,
-      attributes: { author: 'Autor ReVendia', publisher: 'Editorial Demo', language: 'Español', summary: 'Una publicación de demostración para probar los atributos dinámicos.' },
-      variants: [
-        { attributes: { format: 'Tapa blanda', edition: 1 }, price: 18, stock: 10 }
-      ]
-    }));
-
-    demoProducts.push(await createDemoProduct({
-      name: 'Artículo de categoría general',
-      description: 'Producto de demostración sin atributos dinámicos configurados.',
-      category: generalCategory,
-      seller,
-      location: defaultLocation,
-      attributes: {},
-      variants: [
-        { attributes: {}, price: 10, stock: 2 },
-        { attributes: {}, price: 12, stock: 1 }
-      ]
-    }));
-
-    const totalVariants = demoProducts.reduce((total, entry) => total + entry.variants.length, 0);
-    const verifiedReferences = demoProducts.every((entry) => entry.product.variants.length === entry.variants.length);
-    if (!verifiedReferences) {
-      throw new Error('No se pudieron verificar todas las referencias entre productos y variantes.');
+    const sellers = [];
+    for (const [index, sellerDefinition] of sellerDefinitions.entries()) {
+      sellers.push(await createSeller({
+        role: sellerRole,
+        location: locations[index % locations.length],
+        ...sellerDefinition
+      }));
     }
 
-    console.log('\n✅ Seeder completado. Datos de demostración creados.');
+    // Se crean los productos por rondas para que los más recientes del Home
+    // pertenezcan a categorías diferentes y el carrusel tenga variedad.
+    const createdProducts = [];
+    let productIndex = 0;
+    const productsPerCategory = Math.max(
+      ...categoryDefinitions.map((definition) => definition.products.length)
+    );
+
+    for (let round = 0; round < productsPerCategory; round += 1) {
+      for (const categoryDefinition of categoryDefinitions) {
+        const definition = categoryDefinition.products[round];
+        if (!definition) continue;
+
+        const result = await createDemoProduct({
+          definition,
+          category: categoriesByKey[categoryDefinition.key],
+          seller: sellers[productIndex % sellers.length],
+          location: locations[(productIndex * 2) % locations.length]
+        });
+
+        createdProducts.push(result);
+        productIndex += 1;
+      }
+    }
+
+    const totalVariants = createdProducts.reduce(
+      (total, entry) => total + entry.variants.length,
+      0
+    );
+    const totalImages = await Image.countDocuments({ deletedAt: null });
+    const productsWithVerifiedReferences = createdProducts.every(
+      (entry) => entry.product.variants.length === entry.variants.length
+    );
+
+    if (!productsWithVerifiedReferences) {
+      throw new Error('No se pudieron verificar todas las referencias Product.variants.');
+    }
+
+    const [productCount, variantCount, categoryCount, sellerCount] = await Promise.all([
+      Product.countDocuments({ deletedAt: null }),
+      Variant.countDocuments({ deletedAt: null }),
+      Category.countDocuments({ deletedAt: null }),
+      Seller.countDocuments({ deletedAt: null })
+    ]);
+
+    if (
+      productCount !== createdProducts.length ||
+      variantCount !== totalVariants ||
+      categoryCount !== categoryDefinitions.length ||
+      sellerCount !== sellerDefinitions.length
+    ) {
+      throw new Error('Los recuentos finales no coinciden con los documentos creados.');
+    }
+
+    console.log('\n✅ Seeder de demostración completado.');
     console.log('----------------------------------------------------');
-    console.log(`Email de administrador: ${admin.email}`);
-    console.log(`ID de ubicación inicial: ${defaultLocation._id}`);
-    console.log(`Categorías de ejemplo: ${[generalCategory, clothingCategory, electronicsCategory, booksCategory].map((category) => category.name).join(', ')}`);
-    console.log(`Vendedor de demostración: ${seller.displayName}`);
-    console.log(`Productos de demostración: ${demoProducts.length}`);
-    console.log(`Variantes creadas y verificadas: ${totalVariants}`);
-    console.log('Referencias Product.variants: verificadas en todos los productos');
-    console.log(`SKUs de demostración: ${demoProducts.flatMap((entry) => entry.variants.map((variant) => variant.sku)).join(', ')}`);
+    console.log(`Administrador: ${admin.email}`);
+    console.log(`Ubicaciones creadas: ${locations.length} (${locations.map((item) => item.city).join(', ')})`);
+    console.log(`Categorías creadas: ${categoryCount} (${categories.map((item) => item.name).join(', ')})`);
+    console.log(`Vendedores de demostración: ${sellerCount}`);
+    console.log(`Productos publicados: ${productCount}`);
+    console.log(`Variantes creadas y verificadas: ${variantCount}`);
+    console.log(`Imágenes asociadas a categorías, productos y variantes: ${totalImages}`);
+    console.log(`Referencias Product.variants: verificadas en ${createdProducts.length} productos`);
+    console.log(`Tokens revocados conservados: ${preservedRevokedTokens}`);
+    console.log('Los vendedores de demostración tienen contraseñas aleatorias y no están destinados al inicio de sesión.');
     console.log('La contraseña del administrador no se muestra por seguridad.');
-    console.log('La cuenta de vendedor de demostración no está destinada al inicio de sesión.');
     console.log('----------------------------------------------------');
   } catch (error) {
     console.error('❌ No se pudo ejecutar el seeder:', error.message);

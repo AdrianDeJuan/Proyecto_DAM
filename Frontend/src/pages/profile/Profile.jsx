@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate, useLocation } from 'react-router-dom';
 import ErrorMessage from '../../components/ErrorMessage.jsx';
 import Skeleton from '../../components/Skeleton.jsx';
 import { useAppContext } from '../../context/AppContext.jsx';
@@ -29,12 +29,18 @@ function getLocationLabel(location) {
 function getRoleLabel(role) {
   const roleName = typeof role === 'object' ? role?.name : role;
   if (!roleName) return 'No indicado';
-  if (String(roleName).toLowerCase() === 'admin') return 'Administrador';
+  const normalizedRole = String(roleName).toLowerCase();
+  if (normalizedRole === 'admin') return 'Administrador';
+  if (normalizedRole === 'buyer') return 'Comprador';
+  if (normalizedRole === 'seller') return 'Vendedor';
   return roleName;
 }
 
 export default function Profile() {
-  const { currentUser } = useAppContext();
+  const navigate = useNavigate();
+  const locationState = useLocation();
+  const { currentUser, logout } = useAppContext();
+  const isAdmin = String(currentUser?.role || '').toLowerCase() === 'admin';
   const {
     profile,
     loading: profileLoading,
@@ -62,7 +68,8 @@ export default function Profile() {
   const [avatarPreviewFailed, setAvatarPreviewFailed] = useState(false);
   const [avatarError, setAvatarError] = useState('');
   const [formError, setFormError] = useState('');
-  const [notice, setNotice] = useState('');
+  const [notice, setNotice] = useState(locationState.state?.notice || '');
+  const [loggingOut, setLoggingOut] = useState(false);
 
   useEffect(() => {
     if (!profile) {
@@ -71,8 +78,10 @@ export default function Profile() {
   }, [profile, loadProfile]);
 
   useEffect(() => {
-    loadLocations().catch(() => {});
-  }, [loadLocations]);
+    if (isAdmin) {
+      loadLocations().catch(() => {});
+    }
+  }, [isAdmin, loadLocations]);
 
   useEffect(() => {
     if (!profile) return;
@@ -164,6 +173,17 @@ export default function Profile() {
     }
   }
 
+  async function handleLogout() {
+    setLoggingOut(true);
+    const result = await logout();
+    navigate(ROUTES.home, {
+      replace: true,
+      state: result.revoked
+        ? { notice: 'Has cerrado sesión correctamente.' }
+        : { warning: 'La sesión se ha cerrado en este navegador, pero no se pudo confirmar la revocación en el servidor.' }
+    });
+  }
+
   async function handleSubmit(event) {
     event.preventDefault();
     setFormError('');
@@ -212,7 +232,7 @@ export default function Profile() {
   if (!profile) {
     return (
       <section className="profile-page">
-        <Link className="back-link" to={ROUTES.adminProducts}>← Volver a productos</Link>
+        <Link className="back-link" to={isAdmin ? ROUTES.adminProducts : ROUTES.home}>← {isAdmin ? 'Volver al panel' : 'Volver a la tienda'}</Link>
         <div className="page-header compact">
           <div>
             <p className="eyebrow">CUENTA</p>
@@ -228,6 +248,20 @@ export default function Profile() {
         >
           {profileLoading ? 'Cargando…' : 'Reintentar'}
         </button>
+        <section className="card profile-logout-section">
+          <div>
+            <h2>Cerrar sesión</h2>
+            <p className="muted">Cierra tu sesión en este dispositivo.</p>
+          </div>
+          <button
+            type="button"
+            className="button button-danger"
+            onClick={handleLogout}
+            disabled={loggingOut}
+          >
+            {loggingOut ? 'Cerrando sesión…' : 'Cerrar sesión'}
+          </button>
+        </section>
       </section>
     );
   }
@@ -236,7 +270,7 @@ export default function Profile() {
 
   return (
     <section className="profile-page">
-      <Link className="back-link" to={ROUTES.adminProducts}>← Volver a productos</Link>
+      <Link className="back-link" to={isAdmin ? ROUTES.adminProducts : ROUTES.home}>← {isAdmin ? 'Volver al panel' : 'Volver a la tienda'}</Link>
 
       <div className="page-header compact">
         <div>
@@ -361,28 +395,34 @@ export default function Profile() {
 
           <label className="full-width">
             <span>Ubicación</span>
-            <select
-              name="location"
-              value={form.location}
-              onChange={handleChange}
-              disabled={locationsLoading || (locations.length === 0 && !profile.location)}
-            >
-              <option value="">Sin ubicación</option>
-              {locationOptions.map((location) => (
-                <option
-                  key={location._id}
-                  value={location._id}
-                  disabled={location.isActive === false}
+            {isAdmin ? (
+              <>
+                <select
+                  name="location"
+                  value={form.location}
+                  onChange={handleChange}
+                  disabled={locationsLoading || (locations.length === 0 && !profile.location)}
                 >
-                  {getLocationLabel(location)}{location.isActive === false ? ' (inactiva)' : ''}
-                </option>
-              ))}
-            </select>
-            {locationsLoading && <small className="hint">Cargando ubicaciones…</small>}
-            {!locationsLoading && locationsError && (
-              <small className="field-error">
-                No se pudieron cargar las ubicaciones: {locationsError}
-              </small>
+                  <option value="">Sin ubicación</option>
+                  {locationOptions.map((location) => (
+                    <option
+                      key={location._id}
+                      value={location._id}
+                      disabled={location.isActive === false}
+                    >
+                      {getLocationLabel(location)}{location.isActive === false ? ' (inactiva)' : ''}
+                    </option>
+                  ))}
+                </select>
+                {locationsLoading && <small className="hint">Cargando ubicaciones…</small>}
+                {!locationsLoading && locationsError && (
+                  <small className="field-error">
+                    No se pudieron cargar las ubicaciones: {locationsError}
+                  </small>
+                )}
+              </>
+            ) : (
+              <input type="text" value={getLocationLabel(profile.location)} readOnly />
             )}
           </label>
         </div>
@@ -390,7 +430,7 @@ export default function Profile() {
         <div className="profile-section-heading profile-account-heading">
           <div>
             <h2>Información de la cuenta</h2>
-            <p className="muted">Estos datos identifican tu acceso al panel.</p>
+            <p className="muted">Estos datos identifican tu cuenta de ReVendia.</p>
           </div>
         </div>
 
@@ -403,7 +443,7 @@ export default function Profile() {
           <label>
             <span>Rol</span>
             <input type="text" value={getRoleLabel(currentUser?.role)} readOnly />
-            <small className="hint">El rol se gestiona desde administración de usuarios.</small>
+            <small className="hint">El rol se asigna según el tipo de cuenta y no se modifica desde aquí.</small>
           </label>
         </div>
 
@@ -429,6 +469,21 @@ export default function Profile() {
           </button>
         </div>
       </form>
+
+      <section className="card profile-logout-section">
+        <div>
+          <h2>Cerrar sesión</h2>
+          <p className="muted">Cierra tu sesión en este dispositivo.</p>
+        </div>
+        <button
+          type="button"
+          className="button button-danger"
+          onClick={handleLogout}
+          disabled={loggingOut}
+        >
+          {loggingOut ? 'Cerrando sesión…' : 'Cerrar sesión'}
+        </button>
+      </section>
     </section>
   );
 }

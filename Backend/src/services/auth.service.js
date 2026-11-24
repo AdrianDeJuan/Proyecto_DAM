@@ -1,7 +1,8 @@
 const User = require('../models/user.model');
-require('../models/role.model');
+const Role = require('../models/role.model');
 require('../models/profile.model');
 const RevokeToken = require('../models/revoke_token.model');
+const userService = require('./user.service');
 const AppError = require('../utils/app-error');
 const { verifyPassword } = require('../utils/password.util');
 const { signAccessToken } = require('../utils/token.util');
@@ -13,6 +14,43 @@ const INVALID_CREDENTIALS = () => new AppError(
 );
 
 class AuthService {
+  async register(payload) {
+    if (!payload || typeof payload !== 'object' || Array.isArray(payload)) {
+      throw new AppError('Debes enviar los datos de registro', 400, 'VALIDATION_ERROR');
+    }
+
+    const buyerRole = await Role.findOne({
+      name: 'buyer',
+      isActive: true,
+      deletedAt: null
+    });
+
+    if (!buyerRole) {
+      throw new AppError(
+        'El registro no está disponible porque el rol comprador no está configurado.',
+        503,
+        'REGISTRATION_UNAVAILABLE'
+      );
+    }
+
+    await userService.create({
+      name: payload.name,
+      email: payload.email,
+      password: payload.password,
+      phone: payload.phone || null,
+      role: String(buyerRole._id),
+      status: 'active',
+      isActive: true
+    });
+
+    // Después de registrar la cuenta, inicia la sesión con las mismas
+    // credenciales y devuelve el JWT y el perfil como en el login normal.
+    return this.login({
+      email: payload.email,
+      password: payload.password
+    });
+  }
+
   async login(payload) {
     this.#validateLoginPayload(payload);
 

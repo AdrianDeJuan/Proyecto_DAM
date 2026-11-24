@@ -1,7 +1,9 @@
 import { Navigate, Route, Routes } from 'react-router-dom';
 import Layout from '../components/Layout.jsx';
 import RequireAdmin from '../components/RequireAdmin.jsx';
+import RequireAuth from '../components/RequireAuth.jsx';
 import Login from '../pages/auth/Login.jsx';
+import Register from '../pages/auth/Register.jsx';
 import Profile from '../pages/profile/Profile.jsx';
 import ProductAdminDashboard from '../pages/products/AdminDashboard.jsx';
 import ProductList from '../pages/products/List.jsx';
@@ -32,13 +34,38 @@ import VariantAdminDashboard from '../pages/variants/AdminDashboard.jsx';
 import VariantList from '../pages/variants/List.jsx';
 import VariantNew from '../pages/variants/New.jsx';
 import VariantEdit from '../pages/variants/Edit.jsx';
+import ShopHome from '../pages/shop/Home.jsx';
 
 export default function AppRoutes() {
   return (
     <Routes>
       <Route
+        path="/"
+        element={<ShopHome />}
+      />
+
+      <Route
+        path="/shop"
+        element={<Navigate to="/" replace />}
+      />
+
+      <Route
         path="/login"
         element={<Login />}
+      />
+
+      <Route
+        path="/register"
+        element={<Register />}
+      />
+
+      <Route
+        path="/profile"
+        element={(
+          <RequireAuth>
+            <Profile />
+          </RequireAuth>
+        )}
       />
 
       <Route
@@ -48,16 +75,6 @@ export default function AppRoutes() {
             <Layout />
           </RequireAdmin>
         )}>
-        <Route
-          index
-          element={<Navigate
-            to="/admin/products"
-            replace />} />
-
-        <Route
-          path="profile"
-          element={<Profile />} />
-
         <Route
           path="admin/products"
           element={<ProductAdminDashboard />} />
@@ -180,12 +197,8 @@ export default function AppRoutes() {
           path="admin/variants/:id/edit"
           element={<VariantEdit />} />
 
-        <Route
-          path="*"
-          element={<Navigate
-            to="/admin/products"
-            replace />} />
       </Route>
+      <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
   );
 }

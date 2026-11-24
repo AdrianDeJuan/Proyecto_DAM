@@ -6,3 +6,4 @@ export { useUsers } from './useUsers';
 export { useSellers } from './useSellers';
 export { useVariants } from './useVariants';
 export { default as useProfile } from './useProfile';
+export { default as useShopHome } from './useShopHome';

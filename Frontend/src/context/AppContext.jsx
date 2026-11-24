@@ -65,17 +65,12 @@ function getTokenExpiry(token) {
   }
 }
 
-function isAdmin(user) {
-  return String(user?.role || '').toLowerCase() === 'admin';
-}
-
 export function AppProvider({ children }) {
   const [accessToken, setAccessToken] = useState(readStoredToken);
   const [currentUser, setCurrentUser] = useState(readStoredUser);
   const [authLoading, setAuthLoading] = useState(true);
   const hasCurrentUser = Boolean(currentUser?.id && currentUser?.role);
   const hasStoredUser = Boolean(currentUser);
-  const currentUserIsAdmin = isAdmin(currentUser);
 
   const clearSession = useCallback(() => {
     clearStoredSession();
@@ -115,7 +110,7 @@ export function AppProvider({ children }) {
       handleSessionExpired
     );
 
-    if (!accessToken || !hasCurrentUser || !currentUserIsAdmin) {
+    if (!accessToken || !hasCurrentUser) {
       if (accessToken || hasStoredUser) {
         clearSession();
       }
@@ -192,33 +187,17 @@ export function AppProvider({ children }) {
     accessToken,
     hasCurrentUser,
     hasStoredUser,
-    currentUserIsAdmin,
     clearSession,
     updateCurrentUserProfile
   ]);
 
-  const signIn = useCallback(async (credentials) => {
-    const result = await authService.login(credentials);
+  const establishSession = useCallback(async (result) => {
     const token = result?.accessToken;
     const user = result?.user;
     const expiresAt = token ? getTokenExpiry(token) : null;
 
     if (!token || !user || !expiresAt || expiresAt <= Date.now()) {
       throw new Error('El servidor no ha devuelto una sesión válida.');
-    }
-
-    if (!isAdmin(user)) {
-      // El backend permite autenticar otros roles, pero el panel solo
-      // conserva sesiones de administradores.
-      try {
-        await authService.logout(token);
-      } catch {
-        // Nunca guardamos localmente una sesión sin acceso al panel.
-      }
-
-      throw new Error(
-        'Esta cuenta no tiene permisos para acceder al panel de administración.'
-      );
     }
 
     try {
@@ -241,6 +220,16 @@ export function AppProvider({ children }) {
 
     return user;
   }, []);
+
+  const signIn = useCallback(async (credentials) => {
+    const result = await authService.login(credentials);
+    return establishSession(result);
+  }, [establishSession]);
+
+  const signUp = useCallback(async (registrationData) => {
+    const result = await authService.register(registrationData);
+    return establishSession(result);
+  }, [establishSession]);
 
   const signOut = useCallback(async () => {
     const token = accessToken || readStoredToken();
@@ -268,6 +257,7 @@ export function AppProvider({ children }) {
     authLoading,
     isAuthenticated: Boolean(accessToken && currentUser),
     login: signIn,
+    register: signUp,
     logout: signOut,
     updateCurrentUserProfile
   }), [
@@ -275,6 +265,7 @@ export function AppProvider({ children }) {
     accessToken,
     authLoading,
     signIn,
+    signUp,
     signOut,
     updateCurrentUserProfile
   ]);

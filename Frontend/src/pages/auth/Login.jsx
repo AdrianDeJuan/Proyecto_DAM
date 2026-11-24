@@ -2,9 +2,11 @@ import { useState } from 'react';
 import {
   Navigate,
   useLocation,
-  useNavigate
+  useNavigate,
+  Link
 } from 'react-router-dom';
 import ErrorMessage from '../../components/ErrorMessage.jsx';
+import { ROUTES } from '../../routes/paths.js';
 import { useAppContext } from '../../context/AppContext.jsx';
 import ThemeSelector from '../../components/ThemeSelector.jsx';
 
@@ -35,13 +37,11 @@ export default function Login() {
     );
   }
 
-  if (String(currentUser?.role || '').toLowerCase() === 'admin') {
-    return (
-      <Navigate
-        to="/admin/products"
-        replace
-      />
-    );
+  if (currentUser) {
+    const target = String(currentUser.role || '').toLowerCase() === 'admin'
+      ? ROUTES.adminProducts
+      : ROUTES.home;
+    return <Navigate to={target} replace />;
   }
 
   async function handleSubmit(event) {
@@ -56,15 +56,19 @@ export default function Login() {
     setSubmitting(true);
 
     try {
-      await login({
+      const signedInUser = await login({
         email: email.trim().toLowerCase(),
         password
       });
 
+      const isAdmin = String(signedInUser?.role || '').toLowerCase() === 'admin';
       const requestedPath = location.state?.from?.pathname;
-      const target = requestedPath && requestedPath !== '/login'
+      const safeRequestedPath = requestedPath
+        && requestedPath !== ROUTES.login
+        && (isAdmin || requestedPath === ROUTES.profile || requestedPath === ROUTES.home);
+      const target = safeRequestedPath
         ? requestedPath
-        : '/admin/products';
+        : (isAdmin ? ROUTES.adminProducts : ROUTES.home);
 
       navigate(target, { replace: true });
     } catch (loginError) {
@@ -86,10 +90,10 @@ export default function Login() {
           <span>ReVendia</span>
         </div>
 
-        <p className="eyebrow">PANEL DE ADMINISTRACIÓN</p>
+        <p className="eyebrow">TU CUENTA REVENDIA</p>
         <h1>Iniciar sesión</h1>
         <p className="muted auth-description">
-          Introduce las credenciales de tu cuenta administradora para continuar.
+          Introduce tus credenciales para acceder a tu cuenta.
         </p>
 
         {location.state?.notice && (
@@ -119,7 +123,7 @@ export default function Login() {
               autoComplete="username"
               value={email}
               onChange={(event) => setEmail(event.target.value)}
-              placeholder="admin@revendia.com"
+              placeholder="tu@email.com"
               required
               disabled={submitting}
             />
@@ -145,12 +149,12 @@ export default function Login() {
             type="submit"
             disabled={submitting}
           >
-            {submitting ? 'Comprobando…' : 'Entrar al panel'}
+            {submitting ? 'Comprobando…' : 'Iniciar sesión'}
           </button>
         </form>
 
         <p className="auth-footnote">
-          Acceso reservado a cuentas con rol de administrador.
+          ¿Todavía no tienes cuenta? <Link to={ROUTES.register}>Registrarse</Link>
         </p>
       </section>
     </main>

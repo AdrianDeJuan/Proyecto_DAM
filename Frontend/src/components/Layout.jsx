@@ -75,6 +75,7 @@ export default function Layout() {
             aria-label="Navegación principal"
           >
             <NavLink to={ROUTES.adminProducts}>Productos</NavLink>
+            <NavLink to={ROUTES.home}>Tienda</NavLink>
 
             <details className="admin-nav-menu">
               <summary>Entidades <span aria-hidden="true">⌄</span></summary>
