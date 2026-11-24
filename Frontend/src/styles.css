@@ -2327,3 +2327,56 @@ body {
     flex-direction: column;
   }
 }
+
+
+/* Avatar de perfil almacenado como Image asociada al usuario. */
+.admin-profile-avatar {
+  overflow: hidden;
+}
+
+.admin-profile-avatar img,
+.profile-avatar-large img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  object-fit: cover;
+}
+
+.profile-avatar-form {
+  margin-bottom: 22px;
+  padding: 28px;
+}
+
+.profile-avatar-form form {
+  display: grid;
+  gap: 15px;
+}
+
+.profile-avatar-form label {
+  display: grid;
+  gap: 8px;
+  color: #34495a;
+  font-size: .9rem;
+  font-weight: 700;
+}
+
+.profile-avatar-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+@media (max-width: 700px) {
+  .profile-avatar-form {
+    padding: 20px;
+  }
+
+  .profile-avatar-actions {
+    flex-direction: column;
+  }
+
+  .profile-avatar-actions button {
+    width: 100%;
+  }
+}

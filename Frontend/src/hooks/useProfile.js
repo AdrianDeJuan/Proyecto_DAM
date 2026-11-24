@@ -46,11 +46,45 @@ export default function useProfile() {
     }
   }, [updateCurrentUserProfile]);
 
+  const updateAvatar = useCallback(async (url) => {
+    setLoading(true);
+    setError('');
+
+    try {
+      const profile = await profileService.updateMyAvatar(url);
+      updateCurrentUserProfile(profile);
+      return profile;
+    } catch (requestError) {
+      setError(requestError.message || 'No se pudo actualizar la imagen de perfil.');
+      throw requestError;
+    } finally {
+      setLoading(false);
+    }
+  }, [updateCurrentUserProfile]);
+
+  const removeAvatar = useCallback(async () => {
+    setLoading(true);
+    setError('');
+
+    try {
+      const profile = await profileService.removeMyAvatar();
+      updateCurrentUserProfile(profile);
+      return profile;
+    } catch (requestError) {
+      setError(requestError.message || 'No se pudo eliminar la imagen de perfil.');
+      throw requestError;
+    } finally {
+      setLoading(false);
+    }
+  }, [updateCurrentUserProfile]);
+
   return {
     profile: currentUser?.profile || null,
     loading,
     error,
     loadProfile,
-    updateProfile
+    updateProfile,
+    updateAvatar,
+    removeAvatar
   };
 }

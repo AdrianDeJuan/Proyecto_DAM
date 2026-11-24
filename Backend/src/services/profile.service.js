@@ -1,6 +1,7 @@
 const mongoose = require('mongoose');
 const profileRepository = require('../repositories/profile.repository');
 const Location = require('../models/location.model');
+const imageService = require('./image.service');
 const AppError = require('../utils/app-error');
 
 class ProfileService {
@@ -17,7 +18,7 @@ class ProfileService {
       );
     }
 
-    return profile;
+    return this.#includeAvatar(profile, userId);
   }
 
   async updateMyProfile(userId, payload) {
@@ -78,7 +79,50 @@ class ProfileService {
       );
     }
 
-    return profile;
+    return this.#includeAvatar(profile, userId);
+  }
+
+  async updateMyAvatar(userId, url) {
+    this.#validateUserId(userId);
+
+    const profile = await profileRepository.getByUserId(userId);
+    if (!profile) {
+      throw new AppError(
+        'No se ha encontrado el perfil de este usuario',
+        404,
+        'PROFILE_NOT_FOUND'
+      );
+    }
+
+    await imageService.setUserAvatar(userId, url);
+    return this.getMyProfile(userId);
+  }
+
+  async removeMyAvatar(userId) {
+    this.#validateUserId(userId);
+
+    const profile = await profileRepository.getByUserId(userId);
+    if (!profile) {
+      throw new AppError(
+        'No se ha encontrado el perfil de este usuario',
+        404,
+        'PROFILE_NOT_FOUND'
+      );
+    }
+
+    await imageService.removeUserAvatar(userId);
+    return this.getMyProfile(userId);
+  }
+
+  async #includeAvatar(profile, userId) {
+    const avatar = await imageService.getUserAvatar(userId);
+
+    return {
+      ...profile,
+      avatar: avatar
+        ? { _id: String(avatar._id), url: avatar.url }
+        : null
+    };
   }
 
   #validateUserId(userId) {

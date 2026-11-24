@@ -18,6 +18,7 @@ const RevokeToken = require('../models/revoke_token.model');
 const { hashPassword, validatePassword } = require('../utils/password.util');
 
 const collections = [
+  RevokeToken,
   Image,
   Variant,
   Product,

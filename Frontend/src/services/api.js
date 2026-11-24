@@ -121,3 +121,9 @@ export const apiPatch = (path, data, authOptions) => request(
   },
   authOptions
 );
+
+export const apiDelete = (path, authOptions) => request(
+  path,
+  { method: 'DELETE' },
+  authOptions
+);

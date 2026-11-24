@@ -100,6 +100,61 @@ class ImageService {
     return requireImage(await imageRepository.getById(id));
   }
 
+  // El avatar del usuario se guarda en Image, asociado a su documento User.
+  // El ID siempre procede del middleware de autenticación, nunca del cliente.
+  async getUserAvatar(userId) {
+    validateId(userId);
+
+    const images = await imageRepository.getByEntityIds('User', [userId]);
+    return images.find((image) => image.isMain) || null;
+  }
+
+  async setUserAvatar(userId, url) {
+    validateId(userId);
+
+    const payload = {
+      url,
+      entityId: userId,
+      entityType: 'User',
+      isMain: true,
+      order: 0,
+      isActive: true
+    };
+
+    this.#validatePayload(payload, true);
+    const data = this.#normalizePayload(payload);
+    await this.#checkEntity('User', userId);
+
+    const currentAvatar = await this.getUserAvatar(userId);
+    const image = currentAvatar
+      ? await imageRepository.updateById(currentAvatar._id, {
+          url: data.url,
+          isMain: true,
+          order: 0,
+          isActive: true
+        })
+      : await imageRepository.create(data);
+
+    requireImage(image);
+
+    await imageRepository.unsetMainForEntity(
+      'User',
+      userId,
+      image._id
+    );
+
+    return imageRepository.getById(image._id);
+  }
+
+  async removeUserAvatar(userId) {
+    validateId(userId);
+
+    const currentAvatar = await this.getUserAvatar(userId);
+    if (!currentAvatar) return null;
+
+    return imageRepository.softDeleteById(currentAvatar._id);
+  }
+
   async create(payload) {
     this.#validatePayload(payload, true);
 

@@ -39,7 +39,9 @@ export default function Profile() {
     loading: profileLoading,
     error: profileError,
     loadProfile,
-    updateProfile
+    updateProfile,
+    updateAvatar,
+    removeAvatar
   } = useProfile();
   const {
     items: locations,
@@ -54,6 +56,10 @@ export default function Profile() {
     location: ''
   });
   const [saving, setSaving] = useState(false);
+  const [avatarSaving, setAvatarSaving] = useState(false);
+  const [avatarUrl, setAvatarUrl] = useState('');
+  const [avatarPreviewFailed, setAvatarPreviewFailed] = useState(false);
+  const [avatarError, setAvatarError] = useState('');
   const [formError, setFormError] = useState('');
   const [notice, setNotice] = useState('');
 
@@ -76,6 +82,11 @@ export default function Profile() {
       location: getId(profile.location)
     });
   }, [profile]);
+
+  useEffect(() => {
+    setAvatarUrl(profile?.avatar?.url || '');
+    setAvatarPreviewFailed(false);
+  }, [profile?.avatar?.url]);
 
   const locationOptions = useMemo(() => {
     const activeLocations = locations.filter((location) => location.isActive !== false);
@@ -101,6 +112,55 @@ export default function Profile() {
     }));
     setFormError('');
     setNotice('');
+  }
+
+  async function handleAvatarSubmit(event) {
+    event.preventDefault();
+    setAvatarError('');
+    setNotice('');
+
+    const url = avatarUrl.trim();
+    if (!url) {
+      setAvatarError('Introduce la URL de la imagen.');
+      return;
+    }
+
+    try {
+      new URL(url);
+      if (!/^https?:\/\//i.test(url)) {
+        throw new Error('La URL debe utilizar HTTP o HTTPS.');
+      }
+    } catch (error) {
+      setAvatarError(error.message || 'Introduce una URL válida.');
+      return;
+    }
+
+    setAvatarSaving(true);
+    try {
+      await updateAvatar(url);
+      setNotice('La imagen de perfil se ha actualizado correctamente.');
+    } catch (error) {
+      setAvatarError(error.message || 'No se pudo actualizar la imagen de perfil.');
+    } finally {
+      setAvatarSaving(false);
+    }
+  }
+
+  async function handleRemoveAvatar() {
+    setAvatarError('');
+    setNotice('');
+    setAvatarSaving(true);
+
+    try {
+      await removeAvatar();
+      setAvatarUrl('');
+      setAvatarPreviewFailed(false);
+      setNotice('Se ha eliminado la imagen de perfil.');
+    } catch (error) {
+      setAvatarError(error.message || 'No se pudo eliminar la imagen de perfil.');
+    } finally {
+      setAvatarSaving(false);
+    }
   }
 
   async function handleSubmit(event) {
@@ -187,13 +247,65 @@ export default function Profile() {
 
       <section className="card profile-summary">
         <div className="profile-avatar-large" aria-hidden="true">
-          {getInitials(displayName)}
+          {avatarUrl && !avatarPreviewFailed ? (
+            <img
+              src={avatarUrl}
+              alt=""
+              onError={() => setAvatarPreviewFailed(true)}
+            />
+          ) : getInitials(displayName)}
         </div>
         <div className="profile-summary-copy">
           <h2>{displayName}</h2>
           <p>{currentUser?.email || 'Correo electrónico no disponible'}</p>
           <span className="profile-role">{getRoleLabel(currentUser?.role)}</span>
         </div>
+      </section>
+
+      <section className="card form-card profile-avatar-form">
+        <div className="profile-section-heading">
+          <div>
+            <h2>Imagen de perfil</h2>
+            <p className="muted">Añade una URL de imagen para utilizarla como avatar.</p>
+          </div>
+        </div>
+
+        <form onSubmit={handleAvatarSubmit}>
+          <label>
+            <span>URL de la imagen</span>
+            <input
+              type="url"
+              value={avatarUrl}
+              onChange={(event) => {
+                setAvatarUrl(event.target.value);
+                setAvatarPreviewFailed(false);
+                setAvatarError('');
+              }}
+              placeholder="https://ejemplo.com/mi-imagen.jpg"
+              maxLength={2048}
+            />
+            <small className="hint">
+              La imagen se guardará en la colección Images asociada a tu usuario.
+            </small>
+          </label>
+
+          <div className="profile-avatar-actions">
+            <button type="submit" disabled={avatarSaving || !avatarUrl.trim()}>
+              {avatarSaving ? 'Guardando…' : 'Guardar imagen'}
+            </button>
+            {profile.avatar?.url && (
+              <button
+                type="button"
+                className="button button-ghost"
+                onClick={handleRemoveAvatar}
+                disabled={avatarSaving}
+              >
+                Eliminar imagen
+              </button>
+            )}
+          </div>
+        </form>
+        {avatarError && <ErrorMessage message={avatarError} />}
       </section>
 
       <ErrorMessage message={formError || profileError} />

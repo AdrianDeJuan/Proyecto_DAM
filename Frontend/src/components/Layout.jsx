@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   NavLink,
   Outlet,
@@ -28,10 +28,16 @@ export default function Layout() {
   } = useAppContext();
 
   const [loggingOut, setLoggingOut] = useState(false);
+  const [avatarFailed, setAvatarFailed] = useState(false);
 
   const profileName = currentUser?.profile?.name;
+  const avatarUrl = currentUser?.profile?.avatar?.url || '';
   const displayName = profileName || currentUser?.email || 'Administrador';
   const profileInitials = getProfileInitials(profileName || '');
+
+  useEffect(() => {
+    setAvatarFailed(false);
+  }, [avatarUrl]);
 
   async function handleLogout() {
     setLoggingOut(true);
@@ -101,7 +107,13 @@ export default function Layout() {
               title="Ver mi perfil"
             >
               <span className="admin-profile-avatar" aria-hidden="true">
-                {profileInitials}
+                {avatarUrl && !avatarFailed ? (
+                  <img
+                    src={avatarUrl}
+                    alt=""
+                    onError={() => setAvatarFailed(true)}
+                  />
+                ) : profileInitials}
               </span>
               <span className="admin-session-user">{displayName}</span>
               <span className="admin-profile-label">Perfil</span>

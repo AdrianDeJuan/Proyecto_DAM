@@ -6,6 +6,12 @@ const validate = require('../middlewares/validation.middleware');
 
 const router = express.Router();
 
+const avatarSchema = z.object({
+  url: z.string().url().max(2048).refine((value) => /^https?:\/\//i.test(value), {
+    message: 'La URL de la imagen debe utilizar HTTP o HTTPS'
+  })
+});
+
 const updateSchema = z.object({
   name: z.string().trim().min(2).max(120).optional(),
   phone: z.string().trim().max(40).nullable().optional(),
@@ -47,5 +53,7 @@ router.get('/', controller.getMyProfile);
  *         description: Datos inválidos
  */
 router.patch('/', validate(updateSchema), controller.updateMyProfile);
+router.patch('/avatar', validate(avatarSchema), controller.updateMyAvatar);
+router.delete('/avatar', controller.removeMyAvatar);
 
 module.exports = router;

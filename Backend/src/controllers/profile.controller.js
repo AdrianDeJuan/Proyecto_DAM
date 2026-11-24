@@ -30,5 +30,36 @@ module.exports = {
     } catch (error) {
       return next(error);
     }
+  },
+
+  async updateMyAvatar(req, res, next) {
+    try {
+      const profile = await profileService.updateMyAvatar(
+        req.auth.userId,
+        req.body.url
+      );
+
+      return res.status(200).json({
+        success: true,
+        data: profile,
+        error: null
+      });
+    } catch (error) {
+      return next(error);
+    }
+  },
+
+  async removeMyAvatar(req, res, next) {
+    try {
+      const profile = await profileService.removeMyAvatar(req.auth.userId);
+
+      return res.status(200).json({
+        success: true,
+        data: profile,
+        error: null
+      });
+    } catch (error) {
+      return next(error);
+    }
   }
 };
