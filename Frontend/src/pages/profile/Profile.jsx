@@ -6,6 +6,7 @@ import { useAppContext } from '../../context/AppContext.jsx';
 import { useLocations } from '../../hooks/useLocations.js';
 import useProfile from '../../hooks/useProfile.js';
 import { ROUTES } from '../../routes/paths.js';
+import ThemeSelector from '../../components/ThemeSelector.jsx';
 
 function getId(value) {
   if (!value) return '';
@@ -262,6 +263,14 @@ export default function Profile() {
         </div>
       </section>
 
+      <section className="card profile-preferences">
+        <div className="profile-preferences-copy">
+          <h2>Apariencia</h2>
+          <p className="muted">Elige cómo quieres ver ReVendia. En automático se utiliza el tema del sistema o navegador.</p>
+        </div>
+        <ThemeSelector />
+      </section>
+
       <section className="card form-card profile-avatar-form">
         <div className="profile-section-heading">
           <div>
@@ -290,13 +299,18 @@ export default function Profile() {
           </label>
 
           <div className="profile-avatar-actions">
-            <button type="submit" disabled={avatarSaving || !avatarUrl.trim()}>
+            <button
+              type="submit"
+              className="button profile-avatar-save"
+              disabled={avatarSaving || !avatarUrl.trim()}
+            >
+              <span aria-hidden="true">✓</span>
               {avatarSaving ? 'Guardando…' : 'Guardar imagen'}
             </button>
             {profile.avatar?.url && (
               <button
                 type="button"
-                className="button button-ghost"
+                className="button button-ghost profile-avatar-remove"
                 onClick={handleRemoveAvatar}
                 disabled={avatarSaving}
               >

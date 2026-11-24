@@ -318,7 +318,9 @@ const tags = [
   ['Variants',
     'Operaciones sobre variantes y precios'],
   ['Images',
-    'Operaciones sobre imágenes']
+    'Operaciones sobre imágenes'],
+  ['Shop',
+    'Consultas públicas del catálogo de la tienda']
 ].map(([name, description]) => ({
   name,
   description
@@ -615,6 +617,61 @@ resourcePaths['/api/variants/product/{productId}'] = {
     responses: {
       200: { description: 'Variantes encontradas' },
       404: { description: 'Producto no encontrado' }
+    }
+  }
+};
+
+
+resourcePaths['/api/shop/home'] = {
+  get: {
+    tags: ['Shop'],
+    summary: 'Obtener los datos iniciales de la tienda',
+    description: 'Devuelve categorías activas y productos disponibles recientes. No incluye productos destacados ni populares.',
+    security: [],
+    responses: {
+      200: { description: 'Datos del Home obtenidos' }
+    }
+  }
+};
+resourcePaths['/api/shop/products'] = {
+  get: {
+    tags: ['Shop'],
+    summary: 'Listar y filtrar productos disponibles',
+    description: 'Los filtros de precio y atributos se aplican sobre una misma variante disponible. Los filtros dinámicos utilizan el formato attribute_<key>, por ejemplo attribute_color=Negro, y requieren category.',
+    security: [],
+    parameters: [
+      { name: 'search', in: 'query', schema: { type: 'string', maxLength: 100 } },
+      { name: 'category', in: 'query', description: 'Slug de la categoría', schema: { type: 'string' } },
+      { name: 'sellerId', in: 'query', description: 'ObjectId del vendedor', schema: { type: 'string', pattern: '^[a-fA-F0-9]{24}$' } },
+      { name: 'locationId', in: 'query', description: 'ObjectId de la ubicación', schema: { type: 'string', pattern: '^[a-fA-F0-9]{24}$' } },
+      { name: 'minPrice', in: 'query', schema: { type: 'number', minimum: 0 } },
+      { name: 'maxPrice', in: 'query', schema: { type: 'number', minimum: 0 } },
+      { name: 'sort', in: 'query', schema: { type: 'string', enum: ['newest', 'oldest', 'name_asc', 'name_desc', 'price_asc', 'price_desc'], default: 'newest' } },
+      { name: 'page', in: 'query', schema: { type: 'integer', minimum: 1, default: 1 } },
+      { name: 'limit', in: 'query', schema: { type: 'integer', minimum: 1, maximum: 50, default: 12 } },
+      { name: 'attribute_color', in: 'query', description: 'Ejemplo de filtro dinámico por atributo de variante. El nombre real depende de variantAttributes de la categoría.', schema: { type: 'string' } }
+    ],
+    responses: {
+      200: { description: 'Listado de productos y paginación' },
+      400: { description: 'Parámetros o atributos inválidos' },
+      404: { description: 'Categoría no encontrada' }
+    }
+  }
+};
+resourcePaths['/api/shop/products/{slug}'] = {
+  get: {
+    tags: ['Shop'],
+    summary: 'Obtener el detalle público de un producto',
+    security: [],
+    parameters: [{
+      name: 'slug',
+      in: 'path',
+      required: true,
+      schema: { type: 'string' }
+    }],
+    responses: {
+      200: { description: 'Producto y variantes disponibles obtenidos' },
+      404: { description: 'Producto no encontrado o no disponible' }
     }
   }
 };

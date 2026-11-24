@@ -6,6 +6,7 @@ import {
 } from 'react-router-dom';
 import ErrorMessage from '../../components/ErrorMessage.jsx';
 import { useAppContext } from '../../context/AppContext.jsx';
+import ThemeSelector from '../../components/ThemeSelector.jsx';
 
 export default function Login() {
   const navigate = useNavigate();
@@ -24,6 +25,9 @@ export default function Login() {
   if (authLoading) {
     return (
       <main className="auth-page">
+        <div className="auth-theme-control">
+          <ThemeSelector />
+        </div>
         <div className="auth-card">
           <p className="muted">Comprobando la sesión...</p>
         </div>
@@ -72,6 +76,10 @@ export default function Login() {
 
   return (
     <main className="auth-page">
+      <div className="auth-theme-control">
+        <ThemeSelector />
+      </div>
+
       <section className="auth-card card">
         <div className="auth-brand">
           <span className="brand-mark">R</span>

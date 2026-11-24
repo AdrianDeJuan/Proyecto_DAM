@@ -29,6 +29,7 @@ export default function Detail() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const [imageUnavailable, setImageUnavailable] = useState(false);
 
   async function refresh() {
     setLoading(true);
@@ -47,6 +48,14 @@ export default function Detail() {
     // refresh intentionally uses the current product ID.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id]);
+
+  const productImage = product?.images?.find((image) => image?.isMain && image?.url)?.url
+    || product?.images?.find((image) => image?.url)?.url
+    || '';
+
+  useEffect(() => {
+    setImageUnavailable(false);
+  }, [productImage]);
 
   async function publish() {
     setBusy(true);
@@ -71,6 +80,7 @@ export default function Detail() {
   const variants = product.variants || [];
   const productDefinitions = product.category?.productAttributes || [];
   const variantDefinitions = product.category?.variantAttributes || [];
+  const hasProductImage = Boolean(productImage) && !imageUnavailable;
 
   return (
     <section className="product-detail-page">
@@ -89,9 +99,15 @@ export default function Detail() {
 
       <ErrorMessage message={error} />
 
-      <article className="card product-detail-summary">
-        {product.images?.[0]?.url && <img src={product.images[0].url} alt={product.name} />}
-        <div>
+      <article className={`card product-detail-summary ${hasProductImage ? 'has-image' : 'no-image'}`}>
+        {hasProductImage && (
+          <img
+            src={productImage}
+            alt={product.name}
+            onError={() => setImageUnavailable(true)}
+          />
+        )}
+        <div className="product-detail-information">
           <h2>Información general</h2>
           <p>{product.description}</p>
           <dl className="product-detail-attributes">
