@@ -89,15 +89,27 @@ async function request(path, options = {}, authOptions = {}) {
 
   // El backend responde { success, data, error }.
   // También admitimos controladores que devuelven directamente los datos.
+  if (authOptions.includeMeta) {
+    return body;
+  }
+
   return body && Object.prototype.hasOwnProperty.call(body, 'data')
     ? body.data
     : body;
 }
 
-export const apiGet = (path, authOptions) => request(
+export const apiGet = (path, authOptions = {}) => request(
   path,
-  { method: 'GET' },
+  { method: 'GET', ...(authOptions.signal ? { signal: authOptions.signal } : {}) },
   authOptions
+);
+
+// Conserva el envelope completo cuando la respuesta incluye metadatos
+// (por ejemplo, la paginación de Shop junto a data).
+export const apiGetWithMeta = (path, authOptions = {}) => request(
+  path,
+  { method: 'GET', ...(authOptions.signal ? { signal: authOptions.signal } : {}) },
+  { ...authOptions, includeMeta: true }
 );
 
 export const apiPost = (path, data, authOptions) => request(

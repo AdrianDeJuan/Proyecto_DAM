@@ -15,7 +15,8 @@ const registerSchema = z.object({
   name: z.string().trim().min(2).max(120),
   email: z.string().trim().email().max(200),
   password: z.string().min(12).max(128),
-  phone: z.string().trim().max(40).optional()
+  phone: z.string().trim().max(40).optional(),
+  isSeller: z.boolean().optional().default(false)
 }).strict();
 
 /**
@@ -23,7 +24,7 @@ const registerSchema = z.object({
  * /api/auth/register:
  *   post:
  *     tags: [Authentication]
- *     summary: Registrar una cuenta compradora
+ *     summary: Registrar una cuenta compradora y opcionalmente vendedora
  *     security: []
  *     requestBody:
  *       required: true
@@ -43,9 +44,12 @@ const registerSchema = z.object({
  *                 minLength: 12
  *               phone:
  *                 type: string
+ *               isSeller:
+ *                 type: boolean
+ *                 description: Si es true, asigna buyer y seller a la misma cuenta.
  *     responses:
  *       201:
- *         description: Cuenta creada y sesión iniciada con rol buyer
+ *         description: Cuenta creada y sesión iniciada con rol buyer y seller opcional
  *       409:
  *         description: El correo ya está registrado
  *       503:

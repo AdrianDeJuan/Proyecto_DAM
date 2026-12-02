@@ -18,7 +18,7 @@ const fields = {
   email: z.string().trim().email().max(200),
   password: z.string().min(12).max(128),
   phone: z.string().trim().max(40).nullable(),
-  role: mongoId,
+  roles: z.array(mongoId).min(1),
   location: mongoId.nullable(),
   status: z.enum(['active',
     'inactive',
@@ -30,7 +30,7 @@ const createSchema = z.object({
   email: fields.email,
   password: fields.password,
   phone: fields.phone.optional(),
-  role: fields.role,
+  roles: fields.roles,
   location: fields.location.optional(),
   status: fields.status.optional(),
   isActive: fields.isActive.optional()
@@ -40,7 +40,7 @@ const updateSchema = z.object({
   email: fields.email.optional(),
   password: fields.password.optional(),
   phone: fields.phone.optional(),
-  role: fields.role.optional(),
+  roles: fields.roles.optional(),
   location: fields.location.optional(),
   status: fields.status.optional(),
   isActive: fields.isActive.optional()

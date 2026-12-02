@@ -6,20 +6,29 @@ import {
   useMemo,
   useState
 } from 'react';
-import * as authService from '../services/auth.service';
-import * as profileService from '../services/profile.service';
+import * as authService from '../services/auth.service.js';
+import * as profileService from '../services/profile.service.js';
+import { getPrimaryRole, getUserRoles } from '../utils/user-roles.js';
 import {
   ACCESS_TOKEN_KEY,
   AUTH_SESSION_EXPIRED_EVENT,
   AUTH_USER_KEY
-} from '../services/api';
+} from '../services/api.js';
 
 export const AppContext = createContext(null);
 
 function readStoredUser() {
   try {
     const value = sessionStorage.getItem(AUTH_USER_KEY);
-    return value ? JSON.parse(value) : null;
+    if (!value) return null;
+
+    const user = JSON.parse(value);
+    const roles = getUserRoles(user);
+    return {
+      ...user,
+      roles,
+      role: user.role || getPrimaryRole(roles)
+    };
   } catch {
     return null;
   }
@@ -69,7 +78,7 @@ export function AppProvider({ children }) {
   const [accessToken, setAccessToken] = useState(readStoredToken);
   const [currentUser, setCurrentUser] = useState(readStoredUser);
   const [authLoading, setAuthLoading] = useState(true);
-  const hasCurrentUser = Boolean(currentUser?.id && currentUser?.role);
+  const hasCurrentUser = Boolean(currentUser?.id && getUserRoles(currentUser).length);
   const hasStoredUser = Boolean(currentUser);
 
   const clearSession = useCallback(() => {
@@ -92,6 +101,32 @@ export function AppProvider({ children }) {
           AUTH_USER_KEY,
           JSON.stringify(updatedUser)
         );
+      } catch {
+        // La sesión sigue activa en memoria aunque falle el almacenamiento.
+      }
+
+      return updatedUser;
+    });
+  }, []);
+
+  const updateCurrentUserRoles = useCallback((roleData) => {
+    setCurrentUser((previousUser) => {
+      if (!previousUser) return previousUser;
+
+      const roles = Array.isArray(roleData?.roles)
+        ? roleData.roles
+        : getUserRoles(previousUser);
+      const updatedUser = {
+        ...previousUser,
+        roles,
+        role: roleData?.role || getPrimaryRole(roles),
+        ...(Array.isArray(roleData?.permissions)
+          ? { permissions: roleData.permissions }
+          : {})
+      };
+
+      try {
+        sessionStorage.setItem(AUTH_USER_KEY, JSON.stringify(updatedUser));
       } catch {
         // La sesión sigue activa en memoria aunque falle el almacenamiento.
       }
@@ -251,23 +286,31 @@ export function AppProvider({ children }) {
     };
   }, [accessToken, clearSession]);
 
+  const hasRole = useCallback((roleName) => (
+    getUserRoles(currentUser).some((role) => String(role?.name || role).toLowerCase() === String(roleName).toLowerCase())
+  ), [currentUser]);
+
   const value = useMemo(() => ({
     currentUser,
     accessToken,
     authLoading,
     isAuthenticated: Boolean(accessToken && currentUser),
+    hasRole,
     login: signIn,
     register: signUp,
     logout: signOut,
-    updateCurrentUserProfile
+    updateCurrentUserProfile,
+    updateCurrentUserRoles
   }), [
     currentUser,
     accessToken,
     authLoading,
+    hasRole,
     signIn,
     signUp,
     signOut,
-    updateCurrentUserProfile
+    updateCurrentUserProfile,
+    updateCurrentUserRoles
   ]);
 
   return (

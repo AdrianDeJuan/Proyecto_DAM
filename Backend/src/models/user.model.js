@@ -15,10 +15,17 @@ const userSchema = new mongoose.Schema(
       required: true,
       select: false
     },
-    role: {
-      type: mongoose.Schema.Types.ObjectId,
-      ref: 'Role',
-      required: true
+    roles: {
+      type: [{
+        type: mongoose.Schema.Types.ObjectId,
+        ref: 'Role'
+      }],
+      required: true,
+      default: undefined,
+      validate: {
+        validator: (value) => Array.isArray(value) && value.length > 0,
+        message: 'El usuario debe tener al menos un rol.'
+      }
     },
     status: {
       type: String,
@@ -47,5 +54,8 @@ userSchema.virtual('profile', {
   foreignField: 'user',
   justOne: true
 });
+
+// Índice multikey para búsquedas y comprobaciones de usuarios por rol.
+userSchema.index({ roles: 1 });
 
 module.exports = mongoose.model('User', userSchema);

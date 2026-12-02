@@ -40,7 +40,7 @@ export default function New() {
     <div className="page-header compact"><div>
       <p className="eyebrow">NUEVO VENDEDOR</p>
       <h1>Crear vendedor</h1>
-      <p className="muted">Gestiona perfiles de vendedor asociados a usuarios con rol seller.</p>
+      <p className="muted">Activa el perfil comercial de una cuenta compradora sin crear otro usuario.</p>
     </div></div>
 
     <ErrorMessage message={formError || error} />

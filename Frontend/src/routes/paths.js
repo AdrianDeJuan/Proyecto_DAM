@@ -1,6 +1,8 @@
 export const ROUTES = {
   home: '/',
   shopHome: '/',
+  shopProducts: '/shop/products',
+  shopProductDetails: (slug = ':slug') => `/shop/products/${encodeURIComponent(slug)}`,
   login: '/login',
   register: '/register',
   profile: '/profile',

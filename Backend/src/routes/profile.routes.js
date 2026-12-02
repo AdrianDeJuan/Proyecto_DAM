@@ -56,4 +56,35 @@ router.patch('/', validate(updateSchema), controller.updateMyProfile);
 router.patch('/avatar', validate(avatarSchema), controller.updateMyAvatar);
 router.delete('/avatar', controller.removeMyAvatar);
 
+const sellerActivationSchema = z.object({
+  displayName: z.string().trim().max(120).optional(),
+  bio: z.string().max(2000).optional()
+}).strict();
+
+/**
+ * @swagger
+ * /api/profile/seller:
+ *   post:
+ *     tags: [Profile]
+ *     summary: Activar el perfil de vendedor del usuario autenticado
+ *     security:
+ *       - bearerAuth: []
+ *     requestBody:
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             properties:
+ *               displayName:
+ *                 type: string
+ *               bio:
+ *                 type: string
+ *     responses:
+ *       201:
+ *         description: Perfil de vendedor activado y rol seller añadido
+ *       409:
+ *         description: Ya existe un perfil de vendedor eliminado
+ */
+router.post('/seller', validate(sellerActivationSchema), controller.enableSellerProfile);
+
 module.exports = router;

@@ -84,9 +84,10 @@ export default function SellerForm({
     onSubmit={submit}>
     <div className="form-grid">
       <label>
-        <span>Usuario con rol seller *</span>
+        <span>{initialValues ? 'Cuenta asociada' : 'Cuenta compradora *'}</span>
         <select
           name="user"
+          disabled={Boolean(initialValues)}
           value={form.user}
           onChange={change}
           required>
@@ -95,6 +96,7 @@ export default function SellerForm({
             key={item._id}
             value={item._id}>{item.name} · {item.email}</option>)}
         </select>
+        {initialValues && <small className="hint">La cuenta propietaria no se puede cambiar después de crear el perfil comercial.</small>}
       </label>
       <label>
         <span>Nombre público</span>
@@ -166,8 +168,7 @@ export default function SellerForm({
     {error && <div className="alert error">{error}</div>}
     {users.length === 0 && (
       <div className="alert error">
-        No hay usuarios disponibles con rol seller, activos y sin perfil de vendedor.
-        Revisa primero Usuarios y Roles.
+        No hay cuentas compradoras activas sin un perfil de vendedor asociado.
       </div>
     )}
     <div className="form-actions">

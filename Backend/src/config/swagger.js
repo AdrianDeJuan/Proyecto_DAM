@@ -237,9 +237,14 @@ const schemas = {
         type: 'string',
         format: 'email'
       },
-      role: {
-        oneOf: [{ type: 'string' },
-        { $ref: '#/components/schemas/Role' }]
+      roles: {
+        type: 'array',
+        items: {
+          oneOf: [
+            { type: 'string' },
+            { $ref: '#/components/schemas/Role' }
+          ]
+        }
       },
       profile: {
         oneOf: [{ type: 'object', nullable: true },
@@ -269,13 +274,13 @@ const schemas = {
   },
   UserInput: {
     type: 'object',
-    required: ['name', 'email', 'password', 'role'],
+    required: ['name', 'email', 'password', 'roles'],
     properties: {
       name: { type: 'string' },
       email: { type: 'string', format: 'email' },
       password: { type: 'string', minLength: 12, maxLength: 128, writeOnly: true },
       phone: { type: 'string', nullable: true },
-      role: { type: 'string' },
+      roles: { type: 'array', minItems: 1, items: { type: 'string' } },
       location: { type: 'string', nullable: true },
       status: { type: 'string', enum: ['active', 'inactive', 'suspended'] },
       isActive: { type: 'boolean' }
@@ -289,7 +294,7 @@ const schemas = {
       email: { type: 'string', format: 'email' },
       password: { type: 'string', minLength: 12, maxLength: 128, writeOnly: true },
       phone: { type: 'string', nullable: true },
-      role: { type: 'string' },
+      roles: { type: 'array', minItems: 1, items: { type: 'string' } },
       location: { type: 'string', nullable: true },
       status: { type: 'string', enum: ['active', 'inactive', 'suspended'] },
       isActive: { type: 'boolean' }

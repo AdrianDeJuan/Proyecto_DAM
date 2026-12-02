@@ -7,10 +7,10 @@ class SellerRepository {
   #populate(query) {
     return query.populate({
       path: 'user',
-      select: 'email role status isActive deletedAt',
+      select: 'email roles status isActive deletedAt',
       populate: [
         {
-          path: 'role',
+          path: 'roles',
           select: 'name isActive deletedAt'
         },
         {

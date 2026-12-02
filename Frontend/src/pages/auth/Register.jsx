@@ -7,13 +7,14 @@ import { ROUTES } from '../../routes/paths.js';
 
 export default function Register() {
   const navigate = useNavigate();
-  const { currentUser, authLoading, register } = useAppContext();
+  const { currentUser, authLoading, register, hasRole } = useAppContext();
   const [form, setForm] = useState({
     name: '',
     email: '',
     password: '',
     confirmPassword: '',
-    phone: ''
+    phone: '',
+    isSeller: false
   });
   const [error, setError] = useState('');
   const [submitting, setSubmitting] = useState(false);
@@ -28,7 +29,7 @@ export default function Register() {
   }
 
   if (currentUser) {
-    const target = String(currentUser.role || '').toLowerCase() === 'admin'
+    const target = hasRole('admin')
       ? ROUTES.adminProducts
       : ROUTES.profile;
     return <Navigate to={target} replace />;
@@ -60,7 +61,8 @@ export default function Register() {
         name: form.name.trim(),
         email: form.email.trim().toLowerCase(),
         password: form.password,
-        ...(form.phone.trim() ? { phone: form.phone.trim() } : {})
+        ...(form.phone.trim() ? { phone: form.phone.trim() } : {}),
+        isSeller: form.isSeller
       });
 
       navigate(ROUTES.profile, {
@@ -168,6 +170,23 @@ export default function Register() {
               required
               disabled={submitting}
             />
+          </label>
+
+          <label className="checkbox-field register-seller-option">
+            <input
+              type="checkbox"
+              name="isSeller"
+              checked={form.isSeller}
+              onChange={(event) => setForm((current) => ({
+                ...current,
+                isSeller: event.target.checked
+              }))}
+              disabled={submitting}
+            />
+            <span>
+              También quiero vender productos
+              <small className="hint">Crearás tu cuenta como comprador y tendrás también un perfil de vendedor.</small>
+            </span>
           </label>
 
           <button className="button auth-submit" type="submit" disabled={submitting}>

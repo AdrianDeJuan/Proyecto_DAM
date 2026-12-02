@@ -51,15 +51,20 @@ export async function getSellerFormOptions(excludeSellerId) {
   ].map((seller) => String(seller.user?._id || seller.user)));
 
   return {
-    users: (users || []).filter((user) => (
-      user.isActive !== false &&
-      user.status === 'active' &&
-      !user.deletedAt &&
-      user.role?.name === 'seller' &&
-      user.role?.isActive !== false &&
-      !user.role?.deletedAt &&
-      !assignedUserIds.has(String(user._id))
-    )).map((user) => {
+    users: (users || []).filter((user) => {
+      const roles = Array.isArray(user.roles) ? user.roles : [];
+      const isBuyer = roles.some((role) => (
+        role?.name === 'buyer' && role.isActive !== false && !role.deletedAt
+      ));
+      const isAdmin = roles.some((role) => role?.name === 'admin');
+
+      return user.isActive !== false &&
+        user.status === 'active' &&
+        !user.deletedAt &&
+        isBuyer &&
+        !isAdmin &&
+        !assignedUserIds.has(String(user._id));
+    }).map((user) => {
       const profile = user.profile || {};
 
       return {

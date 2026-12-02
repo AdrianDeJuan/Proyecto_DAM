@@ -81,13 +81,13 @@ const createEntityImages = async (entityType, entityId, urls = []) => {
   }
 };
 
-const createSeller = async ({ role, location, displayName, email }) => {
+const createSeller = async ({ buyerRole, sellerRole, location, displayName, email }) => {
   // El vendedor de demostración no tiene una contraseña conocida ni se usa para login.
   const randomPassword = randomBytes(32).toString('hex');
   const user = await User.create({
     email,
     passwordHash: await hashPassword(randomPassword),
-    role: role._id,
+    roles: [buyerRole._id, sellerRole._id],
     status: 'active',
     isActive: true,
     deletedAt: null
@@ -611,7 +611,7 @@ const seedDatabase = async () => {
     const admin = await User.create({
       email: adminConfig.email,
       passwordHash: await hashPassword(adminConfig.password),
-      role: adminRole._id,
+      roles: [adminRole._id],
       status: 'active',
       isActive: true,
       deletedAt: null
@@ -628,7 +628,8 @@ const seedDatabase = async () => {
     const sellers = [];
     for (const [index, sellerDefinition] of sellerDefinitions.entries()) {
       sellers.push(await createSeller({
-        role: sellerRole,
+        buyerRole,
+        sellerRole,
         location: locations[index % locations.length],
         ...sellerDefinition
       }));
@@ -672,20 +673,30 @@ const seedDatabase = async () => {
       throw new Error('No se pudieron verificar todas las referencias Product.variants.');
     }
 
-    const [productCount, variantCount, categoryCount, sellerCount] = await Promise.all([
+    const [productCount, variantCount, categoryCount, sellerCount, sellerUsersWithBothRoles, seededAdmin] = await Promise.all([
       Product.countDocuments({ deletedAt: null }),
       Variant.countDocuments({ deletedAt: null }),
       Category.countDocuments({ deletedAt: null }),
-      Seller.countDocuments({ deletedAt: null })
+      Seller.countDocuments({ deletedAt: null }),
+      User.countDocuments({
+        _id: { $in: sellers.map((seller) => seller.user) },
+        roles: { $all: [buyerRole._id, sellerRole._id] }
+      }),
+      User.findById(admin._id).select('roles').lean()
     ]);
+
+    const adminHasOnlyAdminRole = seededAdmin?.roles?.length === 1 &&
+      String(seededAdmin.roles[0]) === String(adminRole._id);
 
     if (
       productCount !== createdProducts.length ||
       variantCount !== totalVariants ||
       categoryCount !== categoryDefinitions.length ||
-      sellerCount !== sellerDefinitions.length
+      sellerCount !== sellerDefinitions.length ||
+      sellerUsersWithBothRoles !== sellerDefinitions.length ||
+      !adminHasOnlyAdminRole
     ) {
-      throw new Error('Los recuentos finales no coinciden con los documentos creados.');
+      throw new Error('Los recuentos finales o las asignaciones de roles no coinciden con los datos creados.');
     }
 
     console.log('\n✅ Seeder de demostración completado.');
@@ -693,13 +704,14 @@ const seedDatabase = async () => {
     console.log(`Administrador: ${admin.email}`);
     console.log(`Ubicaciones creadas: ${locations.length} (${locations.map((item) => item.city).join(', ')})`);
     console.log(`Categorías creadas: ${categoryCount} (${categories.map((item) => item.name).join(', ')})`);
-    console.log(`Vendedores de demostración: ${sellerCount}`);
+    console.log(`Vendedores de demostración: ${sellerCount} (roles buyer + seller verificados)`);
     console.log(`Productos publicados: ${productCount}`);
     console.log(`Variantes creadas y verificadas: ${variantCount}`);
     console.log(`Imágenes asociadas a categorías, productos y variantes: ${totalImages}`);
     console.log(`Referencias Product.variants: verificadas en ${createdProducts.length} productos`);
     console.log(`Tokens revocados conservados: ${preservedRevokedTokens}`);
-    console.log('Los vendedores de demostración tienen contraseñas aleatorias y no están destinados al inicio de sesión.');
+    console.log('El administrador conserva únicamente el rol admin; las cuentas comerciales tienen buyer + seller.');
+    console.log('Las cuentas de vendedor de demostración usan contraseñas aleatorias y no están destinadas al login.');
     console.log('La contraseña del administrador no se muestra por seguridad.');
     console.log('----------------------------------------------------');
   } catch (error) {

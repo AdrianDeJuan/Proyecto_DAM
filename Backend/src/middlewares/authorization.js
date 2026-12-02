@@ -9,7 +9,11 @@ const authorizeRoles = (...allowedRoles) => (req, _res, next) => {
     ));
   }
 
-  if (!allowedRoles.includes(req.auth.role)) {
+  const userRoles = Array.isArray(req.auth.roles)
+    ? req.auth.roles
+    : (req.auth.role ? [req.auth.role] : []);
+
+  if (!allowedRoles.some((role) => userRoles.includes(role))) {
     return next(new AppError(
       'No tienes permisos para realizar esta operación',
       403,

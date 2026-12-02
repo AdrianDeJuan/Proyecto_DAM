@@ -35,6 +35,8 @@ import VariantList from '../pages/variants/List.jsx';
 import VariantNew from '../pages/variants/New.jsx';
 import VariantEdit from '../pages/variants/Edit.jsx';
 import ShopHome from '../pages/shop/Home.jsx';
+import Shop from '../pages/shop/Shop.jsx';
+import ShopDetails from '../pages/shop/ShopDetails.jsx';
 
 export default function AppRoutes() {
   return (
@@ -46,7 +48,17 @@ export default function AppRoutes() {
 
       <Route
         path="/shop"
-        element={<Navigate to="/" replace />}
+        element={<Navigate to="/shop/products" replace />}
+      />
+
+      <Route
+        path="/shop/products"
+        element={<Shop />}
+      />
+
+      <Route
+        path="/shop/products/:slug"
+        element={<ShopDetails />}
       />
 
       <Route

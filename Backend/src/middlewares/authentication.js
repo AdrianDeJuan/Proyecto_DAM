@@ -33,7 +33,7 @@ const authentication = async (req, _res, next) => {
       typeof payload.sub !== 'string' ||
       typeof payload.jti !== 'string' ||
       typeof payload.exp !== 'number' ||
-      typeof payload.role !== 'string' ||
+      (!Array.isArray(payload.roles) && typeof payload.role !== 'string') ||
       !payload.user ||
       payload.user.id !== payload.sub ||
       typeof payload.user.email !== 'string'
@@ -56,40 +56,45 @@ const authentication = async (req, _res, next) => {
       // Los documentos antiguos pueden no tener isActive; el modelo lo considera true por defecto.
       isActive: { $ne: false },
       status: 'active'
-    }).populate('role', 'name permissions isActive deletedAt');
+    }).populate('roles', 'name permissions isActive deletedAt');
 
-    if (
-      !user ||
-      !user.role ||
-      user.role.isActive === false ||
-      user.role.deletedAt
-    ) {
-      throw unauthorized('La cuenta o su rol ya no están disponibles');
+    const assignedRoles = Array.isArray(user?.roles) ? user.roles : [];
+    const activeRoles = assignedRoles.filter((role) => (
+      role && role.isActive !== false && !role.deletedAt
+    ));
+
+    if (!user || !activeRoles.length || activeRoles.length !== assignedRoles.length) {
+      throw unauthorized('La cuenta o alguno de sus roles ya no están disponibles');
     }
 
-    // El usuario y el rol actuales de MongoDB prevalecen sobre el JWT.
-    // Si cambian, se exige iniciar sesión de nuevo.
-    if (
-      user.role.name !== payload.role ||
-      user.email !== payload.user.email
-    ) {
+    if (user.email !== payload.user.email) {
       throw unauthorized('Los datos de la cuenta han cambiado. Inicia sesión de nuevo');
     }
+
+    // Los roles vigentes se leen siempre desde MongoDB. El contenido del JWT
+    // identifica la sesión, pero nunca concede permisos por sí solo.
+    const roleNames = activeRoles.map((role) => role.name);
+    const primaryRole = roleNames.includes('admin')
+      ? 'admin'
+      : (roleNames.includes('buyer') ? 'buyer' : roleNames[0]);
+    const permissions = [...new Set(activeRoles.flatMap((role) => role.permissions || []))];
 
     req.token = token;
     req.auth = {
       userId: String(user._id),
       email: user.email,
-      role: user.role.name,
-      permissions: user.role.permissions || [],
+      role: primaryRole,
+      roles: roleNames,
+      permissions,
       jti: payload.jti,
       exp: payload.exp
     };
     req.user = {
       id: String(user._id),
       email: user.email,
-      role: user.role.name,
-      permissions: user.role.permissions || []
+      role: primaryRole,
+      roles: roleNames,
+      permissions
     };
 
     return next();

@@ -6,7 +6,7 @@ require('../models/profile.model');
 class UserRepository {
   #populate(query) {
     return query
-      .populate('role', 'name description permissions isActive deletedAt')
+      .populate('roles', 'name description permissions isActive deletedAt')
       .populate({
         path: 'profile',
         populate: {

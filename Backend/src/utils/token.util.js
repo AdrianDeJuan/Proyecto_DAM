@@ -33,10 +33,13 @@ const getJwtSecret = () => {
   return secret;
 };
 
-const signAccessToken = (user, role) => {
-  if (!user?._id || !user?.email || !role?.name) {
+const signAccessToken = (user, roles) => {
+  const roleList = Array.isArray(roles) ? roles : (roles ? [roles] : []);
+  const roleNames = roleList.map((role) => role?.name).filter(Boolean);
+
+  if (!user?._id || !user?.email || !roleNames.length) {
     throw new AppError(
-      'No se puede generar un token sin usuario y rol válidos',
+      'No se puede generar un token sin usuario y roles válidos',
       500,
       'TOKEN_GENERATION_ERROR'
     );
@@ -44,6 +47,12 @@ const signAccessToken = (user, role) => {
 
   const userId = String(user._id);
   const jti = crypto.randomUUID();
+  const primaryRole = roleNames.includes('admin')
+    ? 'admin'
+    : (roleNames.includes('buyer') ? 'buyer' : roleNames[0]);
+  const permissions = [...new Set(roleList.flatMap((role) => (
+    Array.isArray(role.permissions) ? role.permissions : []
+  )))];
 
   const token = jwt.sign(
     {
@@ -52,8 +61,9 @@ const signAccessToken = (user, role) => {
         id: userId,
         email: user.email
       },
-      role: role.name,
-      permissions: Array.isArray(role.permissions) ? role.permissions : [],
+      role: primaryRole,
+      roles: roleNames,
+      permissions,
       jti
     },
     getJwtSecret(),

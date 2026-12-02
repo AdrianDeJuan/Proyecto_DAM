@@ -16,7 +16,8 @@ export default function Login() {
   const {
     currentUser,
     authLoading,
-    login
+    login,
+    hasRole
   } = useAppContext();
 
   const [email, setEmail] = useState('');
@@ -38,7 +39,7 @@ export default function Login() {
   }
 
   if (currentUser) {
-    const target = String(currentUser.role || '').toLowerCase() === 'admin'
+    const target = hasRole('admin')
       ? ROUTES.adminProducts
       : ROUTES.home;
     return <Navigate to={target} replace />;
@@ -61,7 +62,9 @@ export default function Login() {
         password
       });
 
-      const isAdmin = String(signedInUser?.role || '').toLowerCase() === 'admin';
+      const isAdmin = Array.isArray(signedInUser?.roles)
+        ? signedInUser.roles.includes('admin')
+        : signedInUser?.role === 'admin';
       const requestedPath = location.state?.from?.pathname;
       const safeRequestedPath = requestedPath
         && requestedPath !== ROUTES.login

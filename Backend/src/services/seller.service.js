@@ -7,6 +7,7 @@ const { Product } = require('../models/product.model');
 const sellerRepository = require('../repositories/seller.repository');
 const imageRepository = require('../repositories/image.repository');
 const AppError = require('../utils/app-error');
+const userService = require('./user.service');
 
 const validateId = (id) => {
   if (!mongoose.isObjectIdOrHexString(id)) {
@@ -55,14 +56,22 @@ class SellerService {
     return requireSeller(await sellerRepository.getByUserId(userId));
   }
 
+  async enableForUser(userId, payload = {}) {
+    return userService.enableSeller(userId, payload);
+  }
+
   async create(payload) {
     this.#validatePayload(payload, true);
-    await this.#checkUser(payload.user);
-
     const data = this.#normalizePayload(payload);
 
+    if (await Seller.exists({ user: data.user })) {
+      throw this.#duplicateUserError();
+    }
+
     try {
-      return await sellerRepository.create(data);
+      const { user: userId, ...sellerData } = data;
+      await userService.enableSeller(userId, sellerData);
+      return requireSeller(await sellerRepository.getByUserId(userId));
     } catch (error) {
       this.#handleDuplicateError(error);
       throw error;
@@ -77,11 +86,15 @@ class SellerService {
 
     const currentUserId = String(current.user?._id || current.user);
     const nextUserId = payload.user !== undefined
-      ? payload.user
+      ? String(payload.user)
       : currentUserId;
 
     if (nextUserId !== currentUserId) {
-      await this.#assertNoProducts(id);
+      throw new AppError(
+        'No se puede cambiar el usuario propietario de un perfil de vendedor. Crea otro perfil para otra cuenta.',
+        409,
+        'SELLER_OWNER_IMMUTABLE'
+      );
     }
 
     await this.#checkUser(nextUserId, id);
@@ -189,7 +202,7 @@ class SellerService {
       deletedAt: null,
       isActive: { $ne: false },
       status: 'active'
-    }).populate('role', 'name isActive deletedAt');
+    }).populate('roles', 'name isActive deletedAt');
 
     if (!user) {
       throw new AppError(
@@ -199,12 +212,11 @@ class SellerService {
       );
     }
 
-    if (
-      !user.role ||
-      user.role.name !== 'seller' ||
-      user.role.isActive === false ||
-      user.role.deletedAt
-    ) {
+    const hasSellerRole = Array.isArray(user.roles) && user.roles.some((role) => (
+      role?.name === 'seller' && role.isActive !== false && !role.deletedAt
+    ));
+
+    if (!hasSellerRole) {
       throw new AppError(
         'El usuario debe tener el rol seller activo',
         400,

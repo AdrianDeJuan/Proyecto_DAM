@@ -56,7 +56,7 @@ class ShopRepository {
 
     const activeUserIds = sellerRoleIds.length
       ? await User.find({
-        role: { $in: sellerRoleIds },
+        roles: { $in: sellerRoleIds },
         deletedAt: null,
         isActive: { $ne: false },
         status: 'active'

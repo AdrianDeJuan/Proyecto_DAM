@@ -1,12 +1,13 @@
 import { useCallback, useState } from 'react';
-import * as profileService from '../services/profile.service';
+import * as profileService from '../services/profile.service.js';
 import { useAppContext } from '../context/AppContext.jsx';
 
 export default function useProfile() {
   const {
     currentUser,
     isAuthenticated,
-    updateCurrentUserProfile
+    updateCurrentUserProfile,
+    updateCurrentUserRoles
   } = useAppContext();
 
   const [loading, setLoading] = useState(false);
@@ -78,6 +79,22 @@ export default function useProfile() {
     }
   }, [updateCurrentUserProfile]);
 
+  const enableSeller = useCallback(async (sellerData = {}) => {
+    setLoading(true);
+    setError('');
+
+    try {
+      const result = await profileService.enableSellerProfile(sellerData);
+      updateCurrentUserRoles(result);
+      return result;
+    } catch (requestError) {
+      setError(requestError.message || 'No se pudo activar el perfil de vendedor.');
+      throw requestError;
+    } finally {
+      setLoading(false);
+    }
+  }, [updateCurrentUserRoles]);
+
   return {
     profile: currentUser?.profile || null,
     loading,
@@ -85,6 +102,7 @@ export default function useProfile() {
     loadProfile,
     updateProfile,
     updateAvatar,
-    removeAvatar
+    removeAvatar,
+    enableSeller
   };
 }

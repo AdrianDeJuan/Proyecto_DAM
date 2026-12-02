@@ -33,18 +33,35 @@ class AuthService {
       );
     }
 
+    const roles = [buyerRole._id];
+    if (payload.isSeller === true) {
+      const sellerRole = await Role.findOne({
+        name: 'seller',
+        isActive: true,
+        deletedAt: null
+      });
+
+      if (!sellerRole) {
+        throw new AppError(
+          'El registro como vendedor no está disponible en este momento.',
+          503,
+          'SELLER_ROLE_UNAVAILABLE'
+        );
+      }
+      roles.push(sellerRole._id);
+    }
+
     await userService.create({
       name: payload.name,
       email: payload.email,
       password: payload.password,
       phone: payload.phone || null,
-      role: String(buyerRole._id),
+      roles,
       status: 'active',
       isActive: true
     });
 
-    // Después de registrar la cuenta, inicia la sesión con las mismas
-    // credenciales y devuelve el JWT y el perfil como en el login normal.
+    // Reutiliza el login para validar la cuenta recién creada y generar su JWT.
     return this.login({
       email: payload.email,
       password: payload.password
@@ -60,7 +77,7 @@ class AuthService {
       deletedAt: null
     })
       .select('+passwordHash')
-      .populate('role', 'name permissions isActive deletedAt')
+      .populate('roles', 'name permissions isActive deletedAt')
       .populate({
         path: 'profile',
         populate: { path: 'location', select: 'city street postalCode' }
@@ -79,21 +96,26 @@ class AuthService {
       throw INVALID_CREDENTIALS();
     }
 
+    const roles = Array.isArray(user.roles) ? user.roles : [];
     if (
       user.isActive === false ||
       user.status !== 'active' ||
-      !user.role ||
-      user.role.isActive === false ||
-      user.role.deletedAt
+      !roles.length ||
+      roles.some((role) => !role || role.isActive === false || role.deletedAt)
     ) {
       throw new AppError(
-        'La cuenta está inactiva o no tiene un rol disponible',
+        'La cuenta está inactiva o no tiene roles disponibles',
         403,
         'ACCOUNT_DISABLED'
       );
     }
 
-    const tokenData = signAccessToken(user, user.role);
+    const roleNames = roles.map((role) => role.name);
+    const primaryRole = roleNames.includes('admin')
+      ? 'admin'
+      : (roleNames.includes('buyer') ? 'buyer' : roleNames[0]);
+    const permissions = [...new Set(roles.flatMap((role) => role.permissions || []))];
+    const tokenData = signAccessToken(user, roles);
 
     return {
       accessToken: tokenData.token,
@@ -103,8 +125,9 @@ class AuthService {
       user: {
         id: String(user._id),
         email: user.email,
-        role: user.role.name,
-        permissions: user.role.permissions || [],
+        role: primaryRole,
+        roles: roleNames,
+        permissions,
         profile: user.profile || null
       }
     };

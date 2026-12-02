@@ -26,21 +26,24 @@ function getLocationLabel(location) {
     .join(' · ') || 'Ubicación actual';
 }
 
-function getRoleLabel(role) {
-  const roleName = typeof role === 'object' ? role?.name : role;
-  if (!roleName) return 'No indicado';
-  const normalizedRole = String(roleName).toLowerCase();
-  if (normalizedRole === 'admin') return 'Administrador';
-  if (normalizedRole === 'buyer') return 'Comprador';
-  if (normalizedRole === 'seller') return 'Vendedor';
-  return roleName;
+function getUserRoleLabels(user) {
+  const roles = Array.isArray(user?.roles) ? user.roles : (user?.role ? [user.role] : []);
+  return roles.map((role) => {
+    const name = typeof role === 'object' ? role?.name : role;
+    const normalized = String(name || '').toLowerCase();
+    if (normalized === 'admin') return 'Administrador';
+    if (normalized === 'buyer') return 'Comprador';
+    if (normalized === 'seller') return 'Vendedor';
+    return name;
+  }).filter(Boolean);
 }
 
 export default function Profile() {
   const navigate = useNavigate();
   const locationState = useLocation();
-  const { currentUser, logout } = useAppContext();
-  const isAdmin = String(currentUser?.role || '').toLowerCase() === 'admin';
+  const { currentUser, logout, hasRole } = useAppContext();
+  const isAdmin = hasRole('admin');
+  const isSeller = hasRole('seller');
   const {
     profile,
     loading: profileLoading,
@@ -48,7 +51,8 @@ export default function Profile() {
     loadProfile,
     updateProfile,
     updateAvatar,
-    removeAvatar
+    removeAvatar,
+    enableSeller
   } = useProfile();
   const {
     items: locations,
@@ -70,16 +74,17 @@ export default function Profile() {
   const [formError, setFormError] = useState('');
   const [notice, setNotice] = useState(locationState.state?.notice || '');
   const [loggingOut, setLoggingOut] = useState(false);
+  const [sellerActivating, setSellerActivating] = useState(false);
 
   useEffect(() => {
     if (!profile) {
-      loadProfile().catch(() => {});
+      loadProfile().catch(() => { });
     }
   }, [profile, loadProfile]);
 
   useEffect(() => {
     if (isAdmin) {
-      loadLocations().catch(() => {});
+      loadLocations().catch(() => { });
     }
   }, [isAdmin, loadLocations]);
 
@@ -173,6 +178,20 @@ export default function Profile() {
     }
   }
 
+  async function handleEnableSeller() {
+    setSellerActivating(true);
+    setFormError('');
+    setNotice('');
+    try {
+      await enableSeller({ displayName: profile?.name || '' });
+      setNotice('Tu perfil de vendedor ya está activo. Ahora puedes ofrecer productos en ReVendia.');
+    } catch (error) {
+      setFormError(error.message || 'No se pudo activar el perfil de vendedor.');
+    } finally {
+      setSellerActivating(false);
+    }
+  }
+
   async function handleLogout() {
     setLoggingOut(true);
     const result = await logout();
@@ -243,7 +262,7 @@ export default function Profile() {
         <button
           type="button"
           className="button"
-          onClick={() => loadProfile().catch(() => {})}
+          onClick={() => loadProfile().catch(() => { })}
           disabled={profileLoading}
         >
           {profileLoading ? 'Cargando…' : 'Reintentar'}
@@ -293,9 +312,32 @@ export default function Profile() {
         <div className="profile-summary-copy">
           <h2>{displayName}</h2>
           <p>{currentUser?.email || 'Correo electrónico no disponible'}</p>
-          <span className="profile-role">{getRoleLabel(currentUser?.role)}</span>
+          <span className="profile-role">{getUserRoleLabels(currentUser).join(' · ') || 'Sin rol'}</span>
         </div>
       </section>
+
+      {!isAdmin && (
+        <section className="card profile-seller-section">
+          <div>
+            <h2>Vender en ReVendia</h2>
+            {isSeller ? (
+              <p className="muted">Tu perfil de vendedor está activado. Puedes comprar y vender con la misma cuenta.</p>
+            ) : (
+              <>
+                <p className="muted">Activa tu perfil de vendedor para ofrecer productos sin crear otra cuenta. Seguirás conservando tu perfil de comprador.</p>
+                <button
+                  type="button"
+                  className="button"
+                  onClick={handleEnableSeller}
+                  disabled={sellerActivating}
+                >
+                  {sellerActivating ? 'Activando…' : 'Convertirme en vendedor'}
+                </button>
+              </>
+            )}
+          </div>
+        </section>
+      )}
 
       <section className="card profile-preferences">
         <div className="profile-preferences-copy">
@@ -441,9 +483,9 @@ export default function Profile() {
             <small className="hint">El correo no se modifica desde el perfil.</small>
           </label>
           <label>
-            <span>Rol</span>
-            <input type="text" value={getRoleLabel(currentUser?.role)} readOnly />
-            <small className="hint">El rol se asigna según el tipo de cuenta y no se modifica desde aquí.</small>
+            <span>Roles</span>
+            <input type="text" value={getUserRoleLabels(currentUser).join(' · ') || 'Sin rol'} readOnly />
+            <small className="hint">Los roles se asignan según los tipos de cuenta habilitados.</small>
           </label>
         </div>
 
@@ -464,7 +506,7 @@ export default function Profile() {
           >
             Descartar cambios
           </button>
-          <button type="submit" disabled={saving || profileLoading}>
+          <button type="submit" disabled={saving || profileLoading} className="button profile-avatar-save" >
             {saving ? 'Guardando…' : 'Guardar cambios'}
           </button>
         </div>

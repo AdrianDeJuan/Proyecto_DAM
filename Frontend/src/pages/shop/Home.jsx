@@ -1,9 +1,10 @@
 import { Link } from 'react-router-dom';
 import Carousel from '../../components/Carousel.jsx';
 import EntityCard from '../../components/EntityCard.jsx';
+import ShopHeader from '../../components/ShopHeader.jsx';
+import ShopFooter from '../../components/ShopFooter.jsx';
 import useShopHome from '../../hooks/useShopHome.js';
 import { ROUTES } from '../../routes/paths.js';
-import { useAppContext } from '../../context/AppContext.jsx';
 
 const PRICE_FORMAT = new Intl.NumberFormat('es-ES', {
   style: 'currency',
@@ -44,13 +45,6 @@ function HomeLoading() {
 }
 
 export default function Home() {
-  const { currentUser, isAuthenticated, authLoading } = useAppContext();
-  const isAdmin = isAuthenticated
-    && String(currentUser?.role || '').toLowerCase() === 'admin';
-  const profileName = currentUser?.profile?.name || currentUser?.email || 'Mi perfil';
-  const profileAvatar = currentUser?.profile?.avatar?.url || '';
-  const profileInitials = String(profileName).trim().split(/\s+/).filter(Boolean).slice(0, 2).map((part) => part[0]).join('').toLocaleUpperCase('es-ES') || 'U';
-
   const {
     categories,
     latestProducts,
@@ -61,48 +55,7 @@ export default function Home() {
 
   return (
     <div className="shop-home-page">
-      <header className="shop-site-header">
-        <div className="shop-container shop-site-header-inner">
-          <Link to={ROUTES.shopHome} className="shop-brand" aria-label="ReVendia, inicio">
-            <span className="shop-brand-mark">R</span>
-            <span>ReVendia</span>
-          </Link>
-
-          <nav className="shop-site-navigation" aria-label="Navegación de la tienda">
-            <a href="#shop-categories">Categorías</a>
-            <a href="#shop-latest">Novedades</a>
-          </nav>
-
-          {authLoading ? (
-            <span className="shop-auth-status" aria-live="polite">
-              Comprobando sesión…
-            </span>
-          ) : isAuthenticated ? (
-            <div className="shop-account-actions">
-              <Link to={ROUTES.profile} className="shop-profile-link">
-                <span className="shop-profile-avatar" aria-hidden="true">
-                  {profileAvatar ? <img src={profileAvatar} alt="" /> : profileInitials}
-                </span>
-                <span>Mi perfil</span>
-              </Link>
-              {isAdmin && (
-                <Link to={ROUTES.adminProducts} className="shop-dashboard-link">
-                  Ir al dashboard
-                </Link>
-              )}
-            </div>
-          ) : (
-            <div className="shop-guest-actions">
-              <Link to={ROUTES.register} className="shop-register-link">
-                Registrarse
-              </Link>
-              <Link to={ROUTES.login} className="shop-login-link">
-                Iniciar sesión
-              </Link>
-            </div>
-          )}
-        </div>
-      </header>
+      <ShopHeader active="home" />
 
       <main>
         <section className="shop-hero">
@@ -158,15 +111,20 @@ export default function Home() {
                 emptyMessage="Todavía no hay categorías disponibles."
               >
                 {categories.map((category) => (
-                  <EntityCard
+                  <Link
                     key={category._id}
-                    className="shop-category-card"
-                    imageUrl={getMainImage(category.images)}
-                    imageAlt={category.name}
-                    eyebrow="Categoría"
-                    title={category.name}
-                    description={category.description || 'Descubre los productos de esta categoría.'}
-                  />
+                    to={`${ROUTES.shopProducts}?category=${encodeURIComponent(category.slug)}`}
+                    className="shop-home-card-link shop-home-category-link"
+                  >
+                    <EntityCard
+                      className="shop-category-card"
+                      imageUrl={getMainImage(category.images)}
+                      imageAlt={category.name}
+                      eyebrow="Categoría"
+                      title={category.name}
+                      description={category.description || 'Descubre los productos de esta categoría.'}
+                    />
+                  </Link>
                 ))}
               </Carousel>
 
@@ -177,30 +135,35 @@ export default function Home() {
                 emptyMessage="Todavía no hay productos disponibles para mostrar."
               >
                 {latestProducts.map((product) => (
-                  <EntityCard
+                  <Link
                     key={product._id}
-                    className="shop-product-card"
-                    imageUrl={getMainImage(product.images)}
-                    imageAlt={product.name}
-                    eyebrow={product.category?.name || 'Producto'}
-                    title={product.name}
-                    description={product.description}
-                    details={[
-                      {
-                        label: 'Vendedor',
-                        value: product.seller?.displayName || 'Vendedor'
-                      },
-                      {
-                        label: 'Variantes disponibles',
-                        value: product.availableVariantsCount ?? 0
-                      }
-                    ]}
-                    footer={(
-                      <strong className="shop-product-price">
-                        {formatProductPrice(product)}
-                      </strong>
-                    )}
-                  />
+                    to={ROUTES.shopProductDetails(product.slug)}
+                    className="shop-home-card-link shop-home-product-link"
+                  >
+                    <EntityCard
+                      className="shop-product-card"
+                      imageUrl={getMainImage(product.images)}
+                      imageAlt={product.name}
+                      eyebrow={product.category?.name || 'Producto'}
+                      title={product.name}
+                      description={product.description}
+                      details={[
+                        {
+                          label: 'Vendedor',
+                          value: product.seller?.displayName || 'Vendedor'
+                        },
+                        {
+                          label: 'Variantes disponibles',
+                          value: product.availableVariantsCount ?? 0
+                        }
+                      ]}
+                      footer={(
+                        <strong className="shop-product-price">
+                          {formatProductPrice(product)}
+                        </strong>
+                      )}
+                    />
+                  </Link>
                 ))}
               </Carousel>
             </>
@@ -208,12 +171,7 @@ export default function Home() {
         </div>
       </main>
 
-      <footer className="shop-site-footer">
-        <div className="shop-container shop-site-footer-inner">
-          <span>© {new Date().getFullYear()} ReVendia</span>
-          <span>Descubre el catálogo de ReVendia.</span>
-        </div>
-      </footer>
+      <ShopFooter />
     </div>
   );
 }

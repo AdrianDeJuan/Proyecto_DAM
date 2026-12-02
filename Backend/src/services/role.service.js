@@ -3,6 +3,8 @@ const roleRepository = require('../repositories/role.repository');
 const User = require('../models/user.model');
 const AppError = require('../utils/app-error');
 
+const SYSTEM_ROLE_NAMES = new Set(['admin', 'buyer', 'seller']);
+
 const requireRole = (role) => {
   if (!role) {
     throw new AppError(
@@ -83,6 +85,10 @@ class RoleService {
     if (data.name !== undefined) {
       data.name = data.name.trim().toLowerCase();
 
+      if (SYSTEM_ROLE_NAMES.has(current.name) && data.name !== current.name) {
+        throw this.#systemRoleProtectedError();
+      }
+
       if (await roleRepository.nameExists(data.name, id)) {
         throw this.#duplicateNameError();
       }
@@ -101,6 +107,9 @@ class RoleService {
     }
 
     if (data.isActive === false) {
+      if (SYSTEM_ROLE_NAMES.has(current.name)) {
+        throw this.#systemRoleProtectedError();
+      }
       await this.#assertNoUsers(id);
     }
 
@@ -114,7 +123,10 @@ class RoleService {
 
   async softDelete(id) {
     validateId(id);
-    requireRole(await roleRepository.getById(id));
+    const current = requireRole(await roleRepository.getById(id));
+    if (SYSTEM_ROLE_NAMES.has(current.name)) {
+      throw this.#systemRoleProtectedError();
+    }
     await this.#assertNoUsers(id);
 
     return requireRole(await roleRepository.softDeleteById(id));
@@ -137,7 +149,10 @@ class RoleService {
     }
 
     if (!isActive) {
-      requireRole(await roleRepository.getById(id));
+      const current = requireRole(await roleRepository.getById(id));
+      if (SYSTEM_ROLE_NAMES.has(current.name)) {
+        throw this.#systemRoleProtectedError();
+      }
       await this.#assertNoUsers(id);
     }
 
@@ -148,7 +163,7 @@ class RoleService {
 
   async #assertNoUsers(roleId) {
     const hasUsers = await User.exists({
-      role: roleId,
+      roles: roleId,
       deletedAt: null
     });
 
@@ -256,6 +271,14 @@ class RoleService {
 
   #normalizePermissions(permissions) {
     return [...new Set(permissions.map((permission) => permission.trim()))];
+  }
+
+  #systemRoleProtectedError() {
+    return new AppError(
+      'Los roles del sistema admin, buyer y seller no se pueden renombrar, desactivar ni eliminar.',
+      409,
+      'SYSTEM_ROLE_PROTECTED'
+    );
   }
 
   #duplicateNameError() {

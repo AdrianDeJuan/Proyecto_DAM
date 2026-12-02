@@ -451,15 +451,13 @@ class ProductService {
         isActive: { $ne: false },
         // En documentos anteriores a este campo, el default del modelo es 'active'.
         status: { $in: ['active', null] }
-      }).populate('role', 'name isActive deletedAt');
+      }).populate('roles', 'name isActive deletedAt');
 
-      if (
-        !user ||
-        !user.role ||
-        user.role.name !== 'seller' ||
-        user.role.isActive === false ||
-        user.role.deletedAt
-      ) {
+      const hasSellerRole = Array.isArray(user?.roles) && user.roles.some((role) => (
+        role?.name === 'seller' && role.isActive !== false && !role.deletedAt
+      ));
+
+      if (!user || !hasSellerRole) {
         throw new AppError(
           'El usuario asociado al vendedor debe tener el rol seller activo',
           409,

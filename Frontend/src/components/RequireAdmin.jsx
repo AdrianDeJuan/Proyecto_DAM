@@ -4,7 +4,7 @@ import { useAppContext } from '../context/AppContext.jsx';
 
 export default function RequireAdmin({ children }) {
   const location = useLocation();
-  const { currentUser, authLoading, isAuthenticated } = useAppContext();
+  const { currentUser, authLoading, isAuthenticated, hasRole } = useAppContext();
 
   if (authLoading) {
     return (
@@ -28,7 +28,7 @@ export default function RequireAdmin({ children }) {
     );
   }
 
-  if (String(currentUser.role).toLowerCase() !== 'admin') {
+  if (!hasRole('admin')) {
     return (
       <Navigate
         to="/"

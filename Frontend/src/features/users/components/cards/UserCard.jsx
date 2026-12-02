@@ -8,6 +8,9 @@ export default function UserCard({
   onToggleActive,
   busyId
 }) {
+  const roles = Array.isArray(item.roles) ? item.roles : (item.role ? [item.role] : []);
+  const roleLabels = roles.map((role) => role?.name || role).filter(Boolean).map((role) => ({ admin: 'Administrador', buyer: 'Comprador', seller: 'Vendedor' }[String(role).toLowerCase()] || role));
+
   return <article className={`card admin-entity-card${deleted ? ' admin-row-deleted' : ''}`}>
     <div className="admin-entity-card-head">
       <div>
@@ -21,7 +24,7 @@ export default function UserCard({
       </span>
     </div>
     <p>{item.email}</p>
-    <small>{item.phone || 'Sin teléfono'} · {item.role?.name || 'Sin rol'} · {item.location?.city || 'Sin ubicación'}</small>
+    <small>{item.phone || 'Sin teléfono'} · {roleLabels.join(' + ') || 'Sin rol'} · {item.location?.city || 'Sin ubicación'}</small>
     <div className="card-actions">
       {editPath && !deleted && <Link
         className="button button-ghost"
