@@ -1,9 +1,8 @@
 const mongoose = require('mongoose');
 const Seller = require('../models/seller.model');
 const User = require('../models/user.model');
+const Location = require('../models/location.model');
 require('../models/role.model');
-require('../models/location.model');
-const { Product } = require('../models/product.model');
 const sellerRepository = require('../repositories/seller.repository');
 const imageRepository = require('../repositories/image.repository');
 const AppError = require('../utils/app-error');
@@ -100,7 +99,11 @@ class SellerService {
     await this.#checkUser(nextUserId, id);
 
     if (payload.isActive === false) {
-      await this.#assertNoProducts(id);
+      throw new AppError(
+        'No se puede desactivar solamente el perfil vendedor porque la cuenta conserva el rol seller. Para retirar al vendedor, elimina su cuenta desde la gestión de usuarios; sus ubicaciones se eliminarán en cascada.',
+        409,
+        'SELLER_ACCOUNT_MANAGED_BY_USER'
+      );
     }
 
     const data = this.#normalizePayload(payload);
@@ -116,15 +119,12 @@ class SellerService {
   async softDelete(id) {
     validateId(id);
     requireSeller(await sellerRepository.getById(id));
-    await this.#assertNoProducts(id);
 
-    const deletedAt = new Date();
-    const seller = await sellerRepository.softDeleteById(id, deletedAt);
-
-    requireSeller(seller);
-    await imageRepository.softDeleteByEntity('Seller', id, deletedAt);
-
-    return seller;
+    throw new AppError(
+      'El perfil vendedor no se puede eliminar por separado de su cuenta. Elimina el usuario desde la gestión de usuarios para aplicar las comprobaciones de integridad y la cascada sobre sus ubicaciones.',
+      409,
+      'SELLER_ACCOUNT_MANAGED_BY_USER'
+    );
   }
 
   async restoreDelete(id) {
@@ -164,16 +164,20 @@ class SellerService {
     const current = requireSeller(await sellerRepository.getById(id));
 
     if (!isActive) {
-      await this.#assertNoProducts(id);
-    } else {
-      await this.#checkUser(
-        String(current.user?._id || current.user),
-        id
+      throw new AppError(
+        'No se puede desactivar solamente el perfil vendedor. Para retirar al vendedor, elimina su cuenta desde la gestión de usuarios.',
+        409,
+        'SELLER_ACCOUNT_MANAGED_BY_USER'
       );
     }
 
+    await this.#checkUser(
+      String(current.user?._id || current.user),
+      id
+    );
+
     return requireSeller(
-      await sellerRepository.updateIsActiveById(id, isActive)
+      await sellerRepository.updateIsActiveById(id, true)
     );
   }
 
@@ -224,6 +228,19 @@ class SellerService {
       );
     }
 
+    const hasActiveLocation = await Location.exists({
+      user: id,
+      deletedAt: null,
+      isActive: { $ne: false }
+    });
+    if (!hasActiveLocation) {
+      throw new AppError(
+        'Todo vendedor debe tener al menos un punto de venta activo.',
+        409,
+        'SELLER_REQUIRES_LOCATION'
+      );
+    }
+
     // Seller.user es unique en MongoDB incluso para documentos en papelera.
     const duplicateFilter = { user: id };
 
@@ -236,20 +253,6 @@ class SellerService {
     }
   }
 
-  async #assertNoProducts(sellerId) {
-    const hasProducts = await Product.exists({
-      seller: sellerId,
-      deletedAt: null
-    });
-
-    if (hasProducts) {
-      throw new AppError(
-        'No se puede eliminar, desactivar o cambiar el usuario de este vendedor porque tiene productos asociados.',
-        409,
-        'REFERENCE_CONFLICT'
-      );
-    }
-  }
 
   #validatePayload(payload, required) {
     if (
@@ -267,6 +270,7 @@ class SellerService {
 
     const allowed = [
       'user',
+      'initialLocation',
       'displayName',
       'bio',
       'trustScore',
@@ -286,6 +290,9 @@ class SellerService {
         'VALIDATION_ERROR'
       );
     }
+    if (!required && payload.initialLocation !== undefined) {
+      throw new AppError('El punto de venta inicial solo se indica al crear el perfil vendedor.', 400, 'VALIDATION_ERROR');
+    }
 
     if (required && payload.user === undefined) {
       throw new AppError(
@@ -304,6 +311,21 @@ class SellerService {
         400,
         'INVALID_ID'
       );
+    }
+    if (required) {
+      const location = payload.initialLocation;
+      if (!location || typeof location !== 'object' || Array.isArray(location) || typeof location.city !== 'string' || !location.city.trim()) {
+        throw new AppError('Debes proporcionar un punto de venta inicial para crear un vendedor.', 400, 'SELLER_REQUIRES_LOCATION');
+      }
+      if (location.street !== undefined && (typeof location.street !== 'string' || location.street.length > 200)) {
+        throw new AppError('street no puede superar 200 caracteres.', 400, 'VALIDATION_ERROR');
+      }
+      if (location.postalCode !== undefined && (typeof location.postalCode !== 'string' || location.postalCode.length > 20)) {
+        throw new AppError('postalCode no puede superar 20 caracteres.', 400, 'VALIDATION_ERROR');
+      }
+      if (location.country !== undefined && (typeof location.country !== 'string' || location.country.length > 100)) {
+        throw new AppError('country no puede superar 100 caracteres.', 400, 'VALIDATION_ERROR');
+      }
     }
 
     if (

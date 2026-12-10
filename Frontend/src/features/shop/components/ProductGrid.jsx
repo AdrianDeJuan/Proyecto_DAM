@@ -1,6 +1,6 @@
 import ProductCard from './ProductCard.jsx';
 
-export default function ProductGrid({ products = [] }) {
+export default function ProductGrid({ products = [], view = 'grid' }) {
   if (!products.length) {
     return (
       <div className="shop-empty-state">
@@ -12,7 +12,7 @@ export default function ProductGrid({ products = [] }) {
   }
 
   return (
-    <div className="shop-product-grid">
+    <div className={`shop-product-grid ${view === 'list' ? 'is-list' : 'is-grid'}`}>
       {products.map((product) => (
         <ProductCard key={product._id} product={product} />
       ))}

@@ -73,11 +73,19 @@ export default function ProductForm({
     relationId(initialValues?.seller),
     initialValues?.seller
   ), [sellers, initialValues]);
-  const locationOptions = useMemo(() => selectedOptions(
-    locations,
-    relationId(initialValues?.location),
-    initialValues?.location
-  ), [locations, initialValues]);
+  const selectedSeller = sellerOptions.find((seller) => String(seller._id) === String(form.seller));
+  const selectedSellerUserId = relationId(selectedSeller?.user);
+  const locationOptions = useMemo(() => {
+    const ownedLocations = locations.filter((location) => (
+      location.isActive !== false &&
+      !location.deletedAt &&
+      String(relationId(location.user)) === String(selectedSellerUserId)
+    ));
+    const originalSellerId = relationId(initialValues?.seller);
+    const sameSeller = !initialValues || String(form.seller) === String(originalSellerId);
+    const currentLocation = sameSeller ? initialValues?.location : null;
+    return selectedOptions(ownedLocations, relationId(currentLocation), currentLocation);
+  }, [locations, selectedSellerUserId, initialValues, form.seller]);
 
   const selectedCategory = categoryOptions.find((category) => String(category._id) === String(form.category));
   const productDefinitions = selectedCategory?.productAttributes || [];
@@ -87,7 +95,8 @@ export default function ProductForm({
     setForm((current) => ({
       ...current,
       [name]: value,
-      ...(name === 'category' ? { attributes: {} } : {})
+      ...(name === 'category' ? { attributes: {} } : {}),
+      ...(name === 'seller' ? { location: '' } : {})
     }));
     setErrors((current) => ({ ...current, [name]: '' }));
   }
@@ -180,6 +189,7 @@ export default function ProductForm({
             ))}
           </select>
           {errors.location && <small className="field-error">{errors.location}</small>}
+          {form.seller && locationOptions.length === 0 && <small className="hint">Este vendedor todavía no tiene puntos de venta activos.</small>}
         </label>
         <label className="full-width">
           <span>Descripción *</span>

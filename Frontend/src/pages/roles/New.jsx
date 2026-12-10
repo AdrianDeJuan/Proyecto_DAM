@@ -5,7 +5,7 @@ import RoleForm from '../../features/roles/components/forms/RoleForm';
 import { useRoles } from '../../hooks/useRoles';
 import { ROUTES } from '../../routes/paths';
 
-export default function New() {
+export default function RoleNewPage() {
   const navigate = useNavigate();
   const { create, error } = useRoles();
   const [submitting, setSubmitting] = useState(false);

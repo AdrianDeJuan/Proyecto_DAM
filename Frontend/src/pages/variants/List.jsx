@@ -6,7 +6,7 @@ import { useVariants } from '../../hooks/useVariants';
 import VariantCard from '../../features/variants/components/cards/VariantCard';
 import { ROUTES } from '../../routes/paths';
 
-export default function List() {
+export default function VariantListPage() {
   const {
     items,
     loading,

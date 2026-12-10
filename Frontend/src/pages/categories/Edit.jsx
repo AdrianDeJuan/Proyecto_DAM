@@ -6,7 +6,7 @@ import CategoryForm from '../../features/categories/components/forms/CategoryFor
 import { useCategories } from '../../hooks/useCategories';
 import { ROUTES } from '../../routes/paths';
 
-export default function Edit() {
+export default function CategoryEditPage() {
   const { id } = useParams();
   const navigate = useNavigate();
   const {

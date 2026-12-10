@@ -20,8 +20,7 @@ function normalizeSellerUser(seller) {
     user: {
       ...seller.user,
       name: profile.name || '',
-      phone: profile.phone || '',
-      location: profile.location || null
+      phone: profile.phone || ''
     }
   };
 }

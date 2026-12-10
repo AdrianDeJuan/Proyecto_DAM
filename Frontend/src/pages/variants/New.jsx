@@ -6,7 +6,7 @@ import VariantForm from '../../features/variants/components/forms/VariantForm';
 import { useVariants } from '../../hooks/useVariants';
 import { ROUTES } from '../../routes/paths';
 
-export default function New() {
+export default function VariantNewPage() {
   const { productId = '' } = useParams();
   const navigate = useNavigate();
   const {

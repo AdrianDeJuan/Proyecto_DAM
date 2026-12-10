@@ -6,7 +6,7 @@ import ProductForm from '../../features/products/components/forms/ProductForm';
 import { useProducts } from '../../hooks/useProducts';
 import { ROUTES } from '../../routes/paths';
 
-export default function New() {
+export default function ProductNewPage() {
   const navigate = useNavigate();
   const {
     categories,

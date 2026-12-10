@@ -1,35 +1,42 @@
 const Location = require('../models/location.model');
+require('../models/profile.model');
 
 class LocationRepository {
+  #populate(query) {
+    return query.populate({
+      path: 'user',
+      select: 'email roles status isActive deletedAt',
+      populate: [
+        { path: 'profile', select: 'name' },
+        { path: 'roles', select: 'name isActive deletedAt' }
+      ]
+    });
+  }
+
   async getAll() {
-    return Location.find({ deletedAt: null })
-      .sort({
-        city: 1,
-        street: 1
-      })
-      .lean();
+    return this.#populate(
+      Location.find({ deletedAt: null }).sort({ city: 1, street: 1 })
+    ).lean();
   }
 
   async getDeleted() {
-    return Location.find({
-      deletedAt: { $type: 'date' }
-    })
-      .sort({ deletedAt: -1 })
-      .lean();
+    return this.#populate(
+      Location.find({ deletedAt: { $type: 'date' } }).sort({ deletedAt: -1 })
+    ).lean();
   }
 
   async getDeletedById(id) {
-    return Location.findOne({
+    return this.#populate(Location.findOne({
       _id: id,
       deletedAt: { $type: 'date' }
-    }).lean();
+    })).lean();
   }
 
   async getById(id) {
-    return Location.findOne({
+    return this.#populate(Location.findOne({
       _id: id,
       deletedAt: null
-    }).lean();
+    })).lean();
   }
 
   async create(data) {
@@ -38,56 +45,35 @@ class LocationRepository {
   }
 
   async updateById(id, data) {
-    return Location.findOneAndUpdate(
-      {
-        _id: id,
-        deletedAt: null
-      },
+    return this.#populate(Location.findOneAndUpdate(
+      { _id: id, deletedAt: null },
       { $set: data },
-      {
-        new: true,
-        runValidators: true
-      }
-    ).lean();
+      { new: true, runValidators: true }
+    )).lean();
   }
 
   async softDeleteById(id, deletedAt = new Date()) {
-    return Location.findOneAndUpdate(
-      {
-        _id: id,
-        deletedAt: null
-      },
+    return this.#populate(Location.findOneAndUpdate(
+      { _id: id, deletedAt: null },
       { $set: { deletedAt } },
       { new: true }
-    ).lean();
+    )).lean();
   }
 
   async restoreDeleteById(id) {
-    return Location.findOneAndUpdate(
-      {
-        _id: id,
-        deletedAt: { $type: 'date' }
-      },
+    return this.#populate(Location.findOneAndUpdate(
+      { _id: id, deletedAt: { $type: 'date' } },
       { $set: { deletedAt: null } },
-      {
-        new: true,
-        runValidators: true
-      }
-    ).lean();
+      { new: true, runValidators: true }
+    )).lean();
   }
 
   async updateIsActiveById(id, isActive) {
-    return Location.findOneAndUpdate(
-      {
-        _id: id,
-        deletedAt: null
-      },
+    return this.#populate(Location.findOneAndUpdate(
+      { _id: id, deletedAt: null },
       { $set: { isActive } },
-      {
-        new: true,
-        runValidators: true
-      }
-    ).lean();
+      { new: true, runValidators: true }
+    )).lean();
   }
 }
 

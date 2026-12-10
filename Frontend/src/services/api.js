@@ -3,7 +3,7 @@ export const AUTH_USER_KEY = 'revendia.authUser';
 export const AUTH_SESSION_EXPIRED_EVENT = 'revendia:session-expired';
 
 const API_URL = (
-  import.meta.env.VITE_API_URL || 'http://localhost:3000/api'
+  import.meta.env.VITE_API_URL || 'http://localhost:3200/api'
 ).replace(/\/$/, '');
 
 function getStoredToken() {
@@ -112,13 +112,14 @@ export const apiGetWithMeta = (path, authOptions = {}) => request(
   { ...authOptions, includeMeta: true }
 );
 
-export const apiPost = (path, data, authOptions) => request(
+export const apiPost = (path, data, authOptions = {}) => request(
   path,
   {
     method: 'POST',
     ...(data !== undefined
       ? { body: JSON.stringify(data) }
-      : {})
+      : {}),
+    ...(authOptions.signal ? { signal: authOptions.signal } : {})
   },
   authOptions
 );

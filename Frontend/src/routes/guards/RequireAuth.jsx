@@ -1,8 +1,8 @@
-import { Navigate, useLocation } from 'react-router-dom';
-import Skeleton from './Skeleton.jsx';
-import { useAppContext } from '../context/AppContext.jsx';
+import { Navigate, Outlet, useLocation } from 'react-router-dom';
+import Skeleton from '../../components/Skeleton.jsx';
+import { useAppContext } from '../../context/AppContext.jsx';
 
-export default function RequireAuth({ children }) {
+export default function RequireAuth() {
   const location = useLocation();
   const { authLoading, isAuthenticated, currentUser } = useAppContext();
 
@@ -16,9 +16,13 @@ export default function RequireAuth({ children }) {
 
   if (!isAuthenticated || !currentUser) {
     return (
-      <Navigate to="/login" replace state={{ from: location }} />
+      <Navigate
+        to="/login"
+        replace
+        state={{ from: location }}
+      />
     );
   }
 
-  return children;
+  return <Outlet />;
 }

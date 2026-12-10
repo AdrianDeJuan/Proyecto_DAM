@@ -6,7 +6,7 @@ import { useSellers } from '../../hooks/useSellers';
 import SellerCard from '../../features/sellers/components/cards/SellerCard';
 import { ROUTES } from '../../routes/paths';
 
-export default function List() {
+export default function SellerListPage() {
   const {
     items,
     loading,

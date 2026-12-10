@@ -2,161 +2,15 @@ import { useEffect, useMemo, useState } from 'react';
 import ErrorMessage from '../../components/ErrorMessage';
 import { Link } from 'react-router-dom';
 import Skeleton from '../../components/Skeleton';
+import AdminFilterPanel from '../../features/shared/components/admin/AdminFilterPanel';
+import { matchesAdminSearch, countActiveAdminFilters } from '../../features/shared/utils/admin-filters';
 import { useProducts } from '../../hooks/useProducts';
 import { ROUTES } from '../../routes/paths';
+import ProductAdminRow from '../../features/products/components/admin/ProductAdminRow.jsx';
 
-const STATUS_LABELS = {
-  available: 'Disponible',
-  reserved: 'Reservado',
-  sold: 'Vendido',
-  draft: 'Borrador'
-};
+const DEFAULT_FILTERS = { search: '', category: 'all', seller: 'all', status: 'all', activity: 'all', record: 'all', minPrice: '', maxPrice: '' };
 
-const PRICE_FORMAT = new Intl.NumberFormat('es-ES', {
-  style: 'currency',
-  currency: 'EUR',
-  maximumFractionDigits: 2
-});
-
-function formatDate(date) {
-  if (!date) return '—';
-  const parsed = new Date(date);
-  return Number.isNaN(parsed.getTime()) ? '—' : parsed.toLocaleString('es-ES');
-}
-
-function ProductRow({
-  product,
-  deleted,
-  busyAction,
-  onStatusChange,
-  onActiveChange,
-  onSoftDelete,
-  onRestore
-}) {
-  const activeVariants = (product.variants || []).filter((item) => item.isActive !== false && item.status === 'available');
-  const lowestPrice = activeVariants.length
-    ? Math.min(...activeVariants.map((item) => Number(item.price) || 0))
-    : null;
-  const image = product.images?.[0]?.url;
-  const category = product.category?.name || 'Sin categoría';
-  const seller = product.seller?.displayName || product.seller?.user?.name || 'Sin vendedor';
-  const active = product.isActive !== false;
-
-  return (
-    <tr className={`admin-row${deleted ? ' admin-row-deleted' : ''}`}>
-      <td className="admin-product-column">
-        <div className="admin-product">
-          {image ? <img
-            className="admin-thumb"
-            src={image}
-            alt={product.name} /> : <div className="admin-thumb admin-thumb-placeholder">◎</div>}
-
-          <div className="admin-product-details">
-            <div className="admin-product-name-line">
-              <strong>{product.name}</strong>
-
-              {deleted && <span className="deleted-pill">ELIMINADO</span>}
-            </div>
-
-            <span className="admin-category">{category} · {seller}</span>
-
-            <span
-              className="admin-id"
-              title={product._id}>ID: {product._id}</span>
-          </div>
-        </div>
-      </td>
-
-      <td className="admin-price">
-        {lowestPrice === null ? '—' : `Desde ${PRICE_FORMAT.format(lowestPrice)}`}
-      </td>
-
-      <td>
-        {deleted ? (
-          <span className="deleted-status-value">
-            {STATUS_LABELS[product.status] || product.status}
-          </span>
-        ) : (
-          <select
-
-            aria-label={`Cambiar estado de ${product.name}`}
-            className="admin-status-select"
-            value={product.status || 'available'}
-            disabled={Boolean(busyAction)}
-            onChange={(event) => onStatusChange(product, event.target.value)}
-          >
-            <option value="available">Disponible</option>
-
-            <option value="reserved">Reservado</option>
-
-            <option value="sold">Vendido</option>
-
-            <option value="draft">Borrador</option>
-          </select>
-        )}
-      </td>
-
-      <td>
-        <button
-
-          type="button"
-          className={`active-toggle ${active ? 'active-toggle-on' : 'active-toggle-off'}${deleted ? ' active-toggle-deleted' : ''}`}
-          aria-pressed={active}
-          disabled={deleted || Boolean(busyAction)}
-          onClick={() => onActiveChange(product, !active)}
-        >
-          <span className="toggle-dot" />
-          {active ? 'Activo' : 'Inactivo'}
-        </button>
-      </td>
-
-      <td className="admin-deletion-column">
-        {deleted ? (
-          <div className="deletion-info">
-            <span className="deleted-state-pill"><span className="state-dot" /> Eliminado lógicamente</span>
-
-            <small>{formatDate(product.deletedAt)}</small>
-          </div>
-        ) : <span className="visible-state-pill"><span className="state-dot" /> En catálogo</span>}
-      </td>
-
-      <td>
-        <div className="admin-actions">
-          {!deleted && (
-            <>
-              <Link
-                className="admin-action admin-action-secondary"
-                to={ROUTES.productDetail(product._id)}>Ver</Link>
-              <Link
-                className="admin-action admin-action-secondary"
-                to={ROUTES.productEdit(product._id)}>Editar</Link>
-
-              <button
-                type="button"
-                className="admin-action admin-action-danger"
-                disabled={Boolean(busyAction)}
-                onClick={() => onSoftDelete(product)}>
-                {busyAction === 'delete' ? 'Eliminando…' : 'Eliminar'}
-              </button>
-            </>
-          )}
-
-          {deleted && (
-            <button
-              type="button"
-              className="admin-action admin-action-restore"
-              disabled={Boolean(busyAction)}
-              onClick={() => onRestore(product)}>
-              {busyAction === 'restore' ? 'Restaurando…' : 'Restaurar'}
-            </button>
-          )}
-        </div>
-      </td>
-    </tr>
-  );
-}
-
-export default function AdminDashboard() {
+export default function ProductAdminDashboardPage() {
   const {
     products,
     deletedProducts,
@@ -170,12 +24,14 @@ export default function AdminDashboard() {
   } = useProducts();
   const [busyRows, setBusyRows] = useState({});
   const [feedback, setFeedback] = useState(null);
+  const [filters, setFilters] = useState(DEFAULT_FILTERS);
+  const updateFilter = (key, value) => setFilters((current) => ({ ...current, [key]: value }));
 
   useEffect(() => {
     loadDashboard().catch(() => { });
   }, [loadDashboard]);
 
-  const rows = useMemo(() => ([
+  const allRows = useMemo(() => ([
     ...products.map((product) => ({
       ...product,
       isDeleted: false
@@ -186,6 +42,37 @@ export default function AdminDashboard() {
     }))
   ]).sort((a, b) => new Date(b.createdAt || 0) - new Date(a.createdAt || 0)), [products,
     deletedProducts]);
+
+  const rows = useMemo(() => allRows.filter((product) => {
+    const sellerName = product.seller?.displayName || product.seller?.user?.profile?.name || product.seller?.user?.name;
+    const variantPrices = (product.variants || [])
+      .filter((variant) => variant.isActive !== false && variant.status === 'available')
+      .map((variant) => Number(variant.price))
+      .filter(Number.isFinite);
+    if (!matchesAdminSearch([
+      product.name, product.slug, product.description, product.category?.name,
+      product.seller?.user?.email, sellerName, product.location?.city
+    ], filters.search)) return false;
+    if (filters.category !== 'all' && String(product.category?._id || '') !== filters.category) return false;
+    if (filters.seller !== 'all' && String(product.seller?._id || '') !== filters.seller) return false;
+    if (filters.status !== 'all' && product.status !== filters.status) return false;
+    if (filters.activity === 'active' && product.isActive === false) return false;
+    if (filters.activity === 'inactive' && product.isActive !== false) return false;
+    if (filters.record === 'catalog' && product.isDeleted) return false;
+    if (filters.record === 'trash' && !product.isDeleted) return false;
+    if (filters.minPrice !== '' || filters.maxPrice !== '') {
+      if (!variantPrices.some((price) => (
+        (filters.minPrice === '' || price >= Number(filters.minPrice)) &&
+        (filters.maxPrice === '' || price <= Number(filters.maxPrice))
+      ))) return false;
+    }
+    return true;
+  }), [allRows, filters]);
+  const activeFiltersCount = countActiveAdminFilters(filters);
+  const clearFilters = () => setFilters(DEFAULT_FILTERS);
+  const optionProducts = allRows;
+  const categoryOptions = [...new Map(optionProducts.filter((product) => product.category?._id).map((product) => [String(product.category._id), product.category.name || 'Categoría'])).entries()];
+  const sellerOptions = [...new Map(optionProducts.filter((product) => product.seller?._id).map((product) => [String(product.seller._id), product.seller.displayName || product.seller.user?.profile?.name || product.seller.user?.email || 'Vendedor'])).entries()];
 
   const activeCount = products.filter((product) => product.isActive !== false).length;
   const inactiveCount = products.filter((product) => product.isActive === false).length;
@@ -337,6 +224,66 @@ export default function AdminDashboard() {
         </ErrorMessage>
       )}
 
+      <AdminFilterPanel
+        title="Filtros de productos"
+        searchValue={filters.search}
+        searchPlaceholder="Nombre, descripción, vendedor o ubicación..."
+        onSearchChange={(value) => updateFilter('search', value)}
+        activeFilterCount={activeFiltersCount}
+        resultCount={rows.length}
+        totalCount={allRows.length}
+        onClear={clearFilters}
+      >
+        <label className="admin-filter-control">
+          <span>Categoría</span>
+          <select value={filters.category} onChange={(event) => updateFilter('category', event.target.value)}>
+            <option value="all">Todas las categorías</option>
+            {categoryOptions.map(([id, name]) => <option key={id} value={id}>{name}</option>)}
+          </select>
+        </label>
+        <label className="admin-filter-control">
+          <span>Vendedor</span>
+          <select value={filters.seller} onChange={(event) => updateFilter('seller', event.target.value)}>
+            <option value="all">Todos los vendedores</option>
+            {sellerOptions.map(([id, name]) => <option key={id} value={id}>{name}</option>)}
+          </select>
+        </label>
+        <label className="admin-filter-control">
+          <span>Estado del producto</span>
+          <select value={filters.status} onChange={(event) => updateFilter('status', event.target.value)}>
+            <option value="all">Todos</option>
+            <option value="available">Disponible</option>
+            <option value="reserved">Reservado</option>
+            <option value="sold">Vendido</option>
+            <option value="draft">Borrador</option>
+          </select>
+        </label>
+        <label className="admin-filter-control">
+          <span>Actividad</span>
+          <select value={filters.activity} onChange={(event) => updateFilter('activity', event.target.value)}>
+            <option value="all">Todas</option>
+            <option value="active">Activos</option>
+            <option value="inactive">Inactivos</option>
+          </select>
+        </label>
+        <label className="admin-filter-control">
+          <span>Registro</span>
+          <select value={filters.record} onChange={(event) => updateFilter('record', event.target.value)}>
+            <option value="all">Catálogo y papelera</option>
+            <option value="catalog">Solo catálogo</option>
+            <option value="trash">Solo papelera</option>
+          </select>
+        </label>
+        <label className="admin-filter-control">
+          <span>Precio mínimo (€)</span>
+          <input type="number" min="0" step="0.01" value={filters.minPrice} onChange={(event) => updateFilter('minPrice', event.target.value)} placeholder="Sin mínimo" />
+        </label>
+        <label className="admin-filter-control">
+          <span>Precio máximo (€)</span>
+          <input type="number" min="0" step="0.01" value={filters.maxPrice} onChange={(event) => updateFilter('maxPrice', event.target.value)} placeholder="Sin máximo" />
+        </label>
+      </AdminFilterPanel>
+
       {loading ?
         <Skeleton
           variant="table"
@@ -345,20 +292,20 @@ export default function AdminDashboard() {
           <div className="admin-empty card">
             <span className="admin-empty-icon">⌕</span>
 
-            <h2>No hay productos</h2>
+            <h2>{allRows.length > 0 ? 'Sin resultados para estos filtros' : 'No hay productos'}</h2>
 
-            <p>Cuando crees productos aparecerán aquí para que puedas gestionarlos.</p>
+            <p>{allRows.length > 0 ? 'Prueba a cambiar o limpiar los filtros.' : 'Cuando crees productos aparecerán aquí para que puedas gestionarlos.'}</p>
 
-            <Link
+            {allRows.length === 0 && <Link
               className="button"
-              to={ROUTES.productNew}>Crear producto</Link>
+              to={ROUTES.productNew}>Crear producto</Link>}
           </div>
         ) : (
           <>
             <div className="admin-table-heading">
               <div>
-                <h2>Todos los productos</h2>
-                <p>{products.length} activos en gestión · {deletedProducts.length} en papelera</p>
+                <h2>Productos encontrados</h2>
+                <p>{rows.length} resultados · {products.length} en catálogo · {deletedProducts.length} en papelera</p>
               </div>
             </div>
 
@@ -376,7 +323,7 @@ export default function AdminDashboard() {
 
                   <tbody>
                     {rows.map((product) => (
-                      <ProductRow
+                      <ProductAdminRow
 
                         key={product._id}
                         product={product}

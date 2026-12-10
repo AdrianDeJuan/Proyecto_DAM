@@ -44,7 +44,7 @@ function HomeLoading() {
   );
 }
 
-export default function Home() {
+export default function ShopHomePage() {
   const {
     categories,
     latestProducts,

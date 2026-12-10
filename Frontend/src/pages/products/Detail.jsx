@@ -19,7 +19,7 @@ function displayAttribute(definitions, key, value) {
   return `${label}: ${typeof value === 'boolean' ? (value ? 'Sí' : 'No') : value}`;
 }
 
-export default function Detail() {
+export default function ProductDetailPage() {
   const { id } = useParams();
   const {
     loadProduct,

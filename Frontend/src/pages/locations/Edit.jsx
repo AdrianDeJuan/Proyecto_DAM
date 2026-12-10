@@ -6,7 +6,7 @@ import LocationForm from '../../features/locations/components/forms/LocationForm
 import { useLocations } from '../../hooks/useLocations';
 import { ROUTES } from '../../routes/paths';
 
-export default function Edit() {
+export default function LocationEditPage() {
   const { id } = useParams();
   const navigate = useNavigate();
   const {

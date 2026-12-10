@@ -6,7 +6,7 @@ import SellerForm from '../../features/sellers/components/forms/SellerForm';
 import { useSellers } from '../../hooks/useSellers';
 import { ROUTES } from '../../routes/paths';
 
-export default function New() {
+export default function SellerNewPage() {
   const navigate = useNavigate();
   const {
     create,

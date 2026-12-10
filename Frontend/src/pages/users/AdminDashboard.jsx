@@ -1,12 +1,16 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import ErrorMessage from '../../components/ErrorMessage';
 import { Link } from 'react-router-dom';
 import Skeleton from '../../components/Skeleton';
+import AdminFilterPanel from '../../features/shared/components/admin/AdminFilterPanel';
+import { matchesAdminSearch, countActiveAdminFilters } from '../../features/shared/utils/admin-filters';
 import { useUsers } from '../../hooks/useUsers';
 import UserCard from '../../features/users/components/cards/UserCard';
 import { ROUTES } from '../../routes/paths';
 
-export default function AdminDashboard() {
+const DEFAULT_FILTERS = { search: '', role: 'all', status: 'all', access: 'all', profilePhone: 'all' };
+
+export default function UserAdminDashboardPage() {
   const {
     items,
     deletedItems,
@@ -20,6 +24,8 @@ export default function AdminDashboard() {
   const [showDeleted, setShowDeleted] = useState(false);
   const [busyId, setBusyId] = useState('');
   const [feedback, setFeedback] = useState('');
+  const [filters, setFilters] = useState(DEFAULT_FILTERS);
+  const updateFilter = (key, value) => setFilters((current) => ({ ...current, [key]: value }));
   useEffect(() => {
     loadDashboard().catch(() => { });
   }, [loadDashboard]);
@@ -64,13 +70,31 @@ export default function AdminDashboard() {
 
   const activeCount = items.filter((item) => item.isActive !== false && item.status === 'active').length;
   const inactiveCount = items.length - activeCount;
-  const rows = showDeleted ? deletedItems : items;
+  const sourceRows = showDeleted ? deletedItems : items;
+  const rows = useMemo(() => sourceRows.filter((item) => {
+    const roles = (Array.isArray(item.roles) ? item.roles : (item.role ? [item.role] : []))
+      .map((role) => String(role?.name || role).toLowerCase());
+
+    if (!matchesAdminSearch([
+      item.name, item.profile?.name, item.email, item.phone, item.profile?.phone,
+      ...roles
+    ], filters.search)) return false;
+    if (filters.role !== 'all' && !roles.includes(filters.role)) return false;
+    if (filters.status !== 'all' && item.status !== filters.status) return false;
+    if (filters.access === 'enabled' && item.isActive === false) return false;
+    if (filters.access === 'disabled' && item.isActive !== false) return false;
+    if (filters.profilePhone === 'with' && !String(item.phone || item.profile?.phone || '').trim()) return false;
+    if (filters.profilePhone === 'without' && String(item.phone || item.profile?.phone || '').trim()) return false;
+    return true;
+  }), [sourceRows, filters]);
+  const activeFiltersCount = countActiveAdminFilters(filters);
+  const clearFilters = () => setFilters(DEFAULT_FILTERS);
   return <section className="admin-dashboard page-enter">
     <header className="admin-page-header">
       <div>
         <p className="eyebrow">ADMINISTRACIÓN</p>
         <h1>Usuarios</h1>
-        <p className="muted">Gestiona usuarios, roles y ubicaciones habituales.</p>
+        <p className="muted">Gestiona usuarios, roles y datos de perfil.</p>
       </div>
       <div className="entity-header-actions">
         <button
@@ -150,18 +174,67 @@ export default function AdminDashboard() {
         to={ROUTES.userList}>Ver listado completo</Link>
     </div>
 
+    <AdminFilterPanel
+      title="Filtros de usuarios"
+      searchValue={filters.search}
+      searchPlaceholder="Nombre, email, teléfono o perfil..."
+      onSearchChange={(value) => updateFilter('search', value)}
+      activeFilterCount={activeFiltersCount}
+      resultCount={rows.length}
+      totalCount={sourceRows.length}
+      onClear={clearFilters}
+    >
+      <label className="admin-filter-control">
+        <span>Rol</span>
+        <select value={filters.role} onChange={(event) => updateFilter('role', event.target.value)}>
+          <option value="all">Todos los roles</option>
+          <option value="buyer">Comprador</option>
+          <option value="seller">Vendedor</option>
+          <option value="admin">Administrador</option>
+        </select>
+      </label>
+      <label className="admin-filter-control">
+        <span>Estado de cuenta</span>
+        <select value={filters.status} onChange={(event) => updateFilter('status', event.target.value)}>
+          <option value="all">Todos</option>
+          <option value="active">Activa</option>
+          <option value="inactive">Inactiva</option>
+          <option value="suspended">Suspendida</option>
+        </select>
+      </label>
+      <label className="admin-filter-control">
+        <span>Acceso</span>
+        <select value={filters.access} onChange={(event) => updateFilter('access', event.target.value)}>
+          <option value="all">Todos</option>
+          <option value="enabled">Habilitado</option>
+          <option value="disabled">Deshabilitado</option>
+        </select>
+      </label>
+      <label className="admin-filter-control">
+        <span>Teléfono del perfil</span>
+        <select value={filters.profilePhone} onChange={(event) => updateFilter('profilePhone', event.target.value)}>
+          <option value="all">Todos los perfiles</option>
+          <option value="with">Con teléfono</option>
+          <option value="without">Sin teléfono</option>
+        </select>
+      </label>
+    </AdminFilterPanel>
+
     {loading ?
       <Skeleton
         variant="card"
         count={3} /> :
       rows.length === 0 ? <div className="admin-empty card">
         <h2>
-          {showDeleted ? 'La papelera está vacía' : 'No hay usuarios'}
+          {sourceRows.length > 0 ? 'Sin resultados para estos filtros' : (showDeleted ? 'La papelera está vacía' : 'No hay usuarios')}
         </h2>
         <p>
-          {showDeleted ? 'Los registros eliminados aparecerán aquí.' : 'Todavía no hay registros para gestionar.'}
+          {sourceRows.length > 0
+            ? 'No hay registros que coincidan con los filtros seleccionados.'
+            : (showDeleted ? 'Los registros eliminados aparecerán aquí.' : 'Todavía no hay registros para gestionar.')}
         </p>
-        {!showDeleted && <Link
+        {sourceRows.length > 0 && <button type="button" className="button button-ghost" onClick={clearFilters}>Limpiar filtros</button>}
+        {!showDeleted && sourceRows.length === 0 && <Link
           className="button"
           to={ROUTES.userNew}>Crear usuario</Link>}
       </div> : <div className="admin-entity-grid">

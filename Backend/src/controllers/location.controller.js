@@ -34,6 +34,17 @@ module.exports = {
       return next(error);
     }
   },
+  async geocode(req, res, next) {
+    try {
+      return res.status(200).json({
+        success: true,
+        data: await locationService.geocode(req.body),
+        error: null
+      });
+    } catch (error) {
+      return next(error);
+    }
+  },
   async create(req, res, next) {
     try {
       return res.status(201).json({

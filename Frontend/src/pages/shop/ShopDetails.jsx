@@ -7,6 +7,8 @@ import { ROUTES } from '../../routes/paths.js';
 import ProductGallery from '../../features/shop/components/ProductGallery.jsx';
 import VariantSelector from '../../features/shop/components/VariantSelector.jsx';
 import ProductAssistant from '../../features/shop/components/ProductAssistant.jsx';
+import ProductLocationMap from '../../features/shop/components/ProductLocationMap.jsx';
+import ProductAttributeList from '../../features/shop/components/ProductAttributeList.jsx';
 
 const PRICE_FORMAT = new Intl.NumberFormat('es-ES', {
   style: 'currency',
@@ -23,26 +25,7 @@ function ProductDetailLoading() {
   );
 }
 
-function ProductAttributeList({ definitions = [], values = {} }) {
-  const attributes = definitions.filter((definition) => (
-    values[definition.key] !== undefined && values[definition.key] !== null && values[definition.key] !== ''
-  ));
-
-  if (!attributes.length) return null;
-
-  return (
-    <dl className="shop-product-attributes">
-      {attributes.map((definition) => (
-        <div key={definition.key}>
-          <dt>{definition.label}</dt>
-          <dd>{String(values[definition.key])}</dd>
-        </div>
-      ))}
-    </dl>
-  );
-}
-
-export default function ShopDetails() {
+export default function ShopDetailsPage() {
   const { slug } = useParams();
   const { product, loading, error, reload } = useShopProduct(slug);
   const variants = product?.variants || [];
@@ -165,7 +148,6 @@ export default function ShopDetails() {
                   </span>
                   <small>{stock} {stock === 1 ? 'unidad' : 'unidades'} disponibles</small>
                 </div>
-                <small className="shop-selected-variant-sku">SKU: {selectedVariant.sku}</small>
               </div>
             )}
 
@@ -184,6 +166,7 @@ export default function ShopDetails() {
           </section>
         </div>
 
+        <ProductLocationMap location={product.location} />
         <ProductAssistant product={product} />
       </main>
 

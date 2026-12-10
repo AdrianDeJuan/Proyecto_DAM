@@ -6,7 +6,7 @@ import { useUsers } from '../../hooks/useUsers';
 import UserCard from '../../features/users/components/cards/UserCard';
 import { ROUTES } from '../../routes/paths';
 
-export default function List() {
+export default function UserListPage() {
   const {
     items,
     loading,

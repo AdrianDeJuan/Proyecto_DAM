@@ -1,7 +1,6 @@
 const Seller = require('../models/seller.model');
 require('../models/profile.model');
 require('../models/role.model');
-require('../models/location.model');
 
 class SellerRepository {
   #populate(query) {
@@ -13,13 +12,7 @@ class SellerRepository {
           path: 'roles',
           select: 'name isActive deletedAt'
         },
-        {
-          path: 'profile',
-          populate: {
-            path: 'location',
-            select: 'city street postalCode'
-          }
-        }
+        { path: 'profile', select: 'name phone' }
       ]
     });
   }

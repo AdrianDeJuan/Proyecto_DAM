@@ -1,7 +1,7 @@
 const argon2 = require('argon2');
 const AppError = require('./app-error');
 
-const PASSWORD_MIN_LENGTH = 12;
+const PASSWORD_MIN_LENGTH = 4;
 const PASSWORD_MAX_LENGTH = 128;
 
 const validatePassword = (password) => {

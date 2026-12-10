@@ -12,6 +12,12 @@ router.use(authentication, authorizeRoles('admin'));
 const mongoId = z.string().regex(/^[a-fA-F0-9]{24}$/, 'Debe ser un MongoId válido');
 const params = z.object({ id: mongoId });
 const active = z.object({ isActive: z.boolean() });
+const initialLocationSchema = z.object({
+  city: z.string().trim().min(1).max(120),
+  street: z.string().trim().max(200).optional(),
+  postalCode: z.string().trim().max(20).optional(),
+  country: z.string().trim().min(1).max(100).optional()
+}).strict();
 const fields = {
   user: mongoId,
   displayName: z.string().trim().max(120).nullable(),
@@ -27,6 +33,7 @@ const fields = {
 };
 const createSchema = z.object({
   user: fields.user,
+  initialLocation: initialLocationSchema,
   displayName: fields.displayName.optional(),
   bio: fields.bio.optional(),
   trustScore: fields.trustScore.optional(),

@@ -11,7 +11,7 @@ import { ROUTES } from '../../routes/paths';
 // import ProductFilters from '../../components/ProductFilters';
 // import Pagination from '../../components/Pagination';
 
-export default function List() {
+export default function ProductListPage() {
   const {
     products,
     loading,

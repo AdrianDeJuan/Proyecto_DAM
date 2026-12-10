@@ -6,7 +6,7 @@ import { useRoles } from '../../hooks/useRoles';
 import RoleCard from '../../features/roles/components/cards/RoleCard';
 import { ROUTES } from '../../routes/paths';
 
-export default function List() {
+export default function RoleListPage() {
   const {
     items,
     loading,

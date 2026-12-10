@@ -1,12 +1,16 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import ErrorMessage from '../../components/ErrorMessage';
 import { Link } from 'react-router-dom';
 import Skeleton from '../../components/Skeleton';
+import AdminFilterPanel from '../../features/shared/components/admin/AdminFilterPanel';
+import { matchesAdminSearch, countActiveAdminFilters } from '../../features/shared/utils/admin-filters';
 import { useLocations } from '../../hooks/useLocations';
 import LocationCard from '../../features/locations/components/cards/LocationCard';
 import { ROUTES } from '../../routes/paths';
 
-export default function AdminDashboard() {
+const DEFAULT_FILTERS = { search: '', city: 'all', owner: 'all', activity: 'all' };
+
+export default function LocationAdminDashboardPage() {
   const {
     items,
     deletedItems,
@@ -20,6 +24,8 @@ export default function AdminDashboard() {
   const [showDeleted, setShowDeleted] = useState(false);
   const [busyId, setBusyId] = useState('');
   const [feedback, setFeedback] = useState('');
+  const [filters, setFilters] = useState(DEFAULT_FILTERS);
+  const updateFilter = (key, value) => setFilters((current) => ({ ...current, [key]: value }));
   useEffect(() => {
     loadDashboard().catch(() => { });
   }, [loadDashboard]);
@@ -64,13 +70,31 @@ export default function AdminDashboard() {
 
   const activeCount = items.filter((item) => item.isActive !== false).length;
   const inactiveCount = items.length - activeCount;
-  const rows = showDeleted ? deletedItems : items;
+  const sourceRows = showDeleted ? deletedItems : items;
+  const rows = useMemo(() => sourceRows.filter((item) => {
+    if (!matchesAdminSearch([
+      item.city, item.street, item.postalCode, item.country, item.formattedAddress,
+      item.user?.profile?.name, item.user?.email
+    ], filters.search)) return false;
+    if (filters.city !== 'all' && item.city !== filters.city) return false;
+    if (filters.owner !== 'all' && String(item.user?._id || '') !== filters.owner) return false;
+    if (filters.activity === 'active' && item.isActive === false) return false;
+    if (filters.activity === 'inactive' && item.isActive !== false) return false;
+    return true;
+  }), [sourceRows, filters]);
+  const activeFiltersCount = countActiveAdminFilters(filters);
+  const clearFilters = () => setFilters(DEFAULT_FILTERS);
+  const optionRows = sourceRows;
+  const cityOptions = [...new Set(optionRows.map((item) => item.city).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'es'));
+  const ownerOptions = [...new Map(optionRows.filter((item) => item.user?._id).map((item) => [
+    String(item.user._id), item.user.profile?.name || item.user.email || 'Usuario'
+  ]))].sort((a, b) => a[1].localeCompare(b[1], 'es'));
   return <section className="admin-dashboard page-enter">
     <header className="admin-page-header">
       <div>
         <p className="eyebrow">ADMINISTRACIÓN</p>
         <h1>Ubicaciones</h1>
-        <p className="muted">Gestiona ciudades, calles y puntos de encuentro.</p>
+        <p className="muted">Gestiona los puntos de venta asociados a cada vendedor.</p>
       </div>
       <div className="entity-header-actions">
         <button
@@ -150,18 +174,55 @@ export default function AdminDashboard() {
         to={ROUTES.locationList}>Ver listado completo</Link>
     </div>
 
+    <AdminFilterPanel
+      title="Filtros de ubicaciones"
+      searchValue={filters.search}
+      searchPlaceholder="Ciudad, dirección, código postal o vendedor..."
+      onSearchChange={(value) => updateFilter('search', value)}
+      activeFilterCount={activeFiltersCount}
+      resultCount={rows.length}
+      totalCount={sourceRows.length}
+      onClear={clearFilters}
+    >
+      <label className="admin-filter-control">
+        <span>Ciudad</span>
+        <select value={filters.city} onChange={(event) => updateFilter('city', event.target.value)}>
+          <option value="all">Todas las ciudades</option>
+          {cityOptions.map((city) => <option key={city} value={city}>{city}</option>)}
+        </select>
+      </label>
+      <label className="admin-filter-control">
+        <span>Propietario</span>
+        <select value={filters.owner} onChange={(event) => updateFilter('owner', event.target.value)}>
+          <option value="all">Todos los propietarios</option>
+          {ownerOptions.map(([id, name]) => <option key={id} value={id}>{name}</option>)}
+        </select>
+      </label>
+      <label className="admin-filter-control">
+        <span>Actividad</span>
+        <select value={filters.activity} onChange={(event) => updateFilter('activity', event.target.value)}>
+          <option value="all">Todas</option>
+          <option value="active">Activas</option>
+          <option value="inactive">Inactivas</option>
+        </select>
+      </label>
+    </AdminFilterPanel>
+
     {loading ?
       <Skeleton
         variant="card"
         count={3} /> :
       rows.length === 0 ? <div className="admin-empty card">
         <h2>
-          {showDeleted ? 'La papelera está vacía' : 'No hay ubicaciones'}
+          {sourceRows.length > 0 ? 'Sin resultados para estos filtros' : (showDeleted ? 'La papelera está vacía' : 'No hay ubicaciones')}
         </h2>
         <p>
-          {showDeleted ? 'Los registros eliminados aparecerán aquí.' : 'Todavía no hay registros para gestionar.'}
+          {sourceRows.length > 0
+            ? 'No hay registros que coincidan con los filtros seleccionados.'
+            : (showDeleted ? 'Los registros eliminados aparecerán aquí.' : 'Todavía no hay registros para gestionar.')}
         </p>
-        {!showDeleted && <Link
+        {sourceRows.length > 0 && <button type="button" className="button button-ghost" onClick={clearFilters}>Limpiar filtros</button>}
+        {!showDeleted && sourceRows.length === 0 && <Link
           className="button"
           to={ROUTES.locationNew}>Crear ubicación</Link>}
       </div> : <div className="admin-entity-grid">

@@ -24,7 +24,7 @@ export default function UserCard({
       </span>
     </div>
     <p>{item.email}</p>
-    <small>{item.phone || 'Sin teléfono'} · {roleLabels.join(' + ') || 'Sin rol'} · {item.location?.city || 'Sin ubicación'}</small>
+    <small>{item.phone || 'Sin teléfono'} · {roleLabels.join(' + ') || 'Sin rol'}</small>
     <div className="card-actions">
       {editPath && !deleted && <Link
         className="button button-ghost"

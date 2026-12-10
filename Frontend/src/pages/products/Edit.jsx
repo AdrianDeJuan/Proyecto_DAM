@@ -6,7 +6,7 @@ import ProductForm from '../../features/products/components/forms/ProductForm';
 import { useProducts } from '../../hooks/useProducts';
 import { ROUTES } from '../../routes/paths';
 
-export default function Edit() {
+export default function ProductEditPage() {
   const { id } = useParams();
   const navigate = useNavigate();
   const {

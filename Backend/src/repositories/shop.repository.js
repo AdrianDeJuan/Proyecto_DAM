@@ -109,7 +109,7 @@ class ShopRepository {
           }
         }
       })
-      .populate('location', 'city');
+      .populate('location', 'city country publicLatitude publicLongitude approximationRadiusMeters');
   }
 
   async findPublishedProducts(params) {

@@ -52,6 +52,10 @@ async function saveLocationImages(locationId, imageUrls, currentImages = []) {
   );
 }
 
+export async function geocodeLocation(address) {
+  return apiPost(`${basePath}/geocode`, address);
+}
+
 export async function getAllLocations() {
   return apiGet(basePath);
 }

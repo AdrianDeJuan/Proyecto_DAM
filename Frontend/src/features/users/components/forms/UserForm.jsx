@@ -6,7 +6,9 @@ const EMPTY = {
   password: '',
   phone: '',
   roles: [],
-  location: '',
+  locationCity: '',
+  locationStreet: '',
+  locationPostalCode: '',
   status: 'active',
   isActive: true
 };
@@ -23,7 +25,6 @@ export default function UserForm({
   const [form, setForm] = useState(EMPTY);
   const [error, setError] = useState('');
   const roles = [...(options.roles || [])];
-  const locations = [...(options.locations || [])];
 
   useEffect(() => {
     const initialRoles = Array.isArray(initialValues?.roles)
@@ -36,7 +37,6 @@ export default function UserForm({
       email: initialValues?.email || '',
       phone: initialValues?.phone || '',
       roles: initialRoles,
-      location: idOf(initialValues?.location) || '',
       status: initialValues?.status || 'active',
       isActive: initialValues?.isActive !== false
     });
@@ -50,9 +50,6 @@ export default function UserForm({
   }
   if (initialValues?.role?._id && !roles.some((item) => String(item._id) === String(initialValues.role._id))) {
     roles.unshift(initialValues.role);
-  }
-  if (initialValues?.location?._id && !locations.some((item) => String(item._id) === String(initialValues.location._id))) {
-    locations.unshift(initialValues.location);
   }
 
   function change(event) {
@@ -96,21 +93,42 @@ export default function UserForm({
       return;
     }
 
+    const currentRoleNames = (initialValues?.roles || []).map((role) => role?.name).filter(Boolean);
+    if (initialValues && !currentRoleNames.includes('seller') && selectedRoleNames.includes('seller')) {
+      setError('No puedes convertir una cuenta compradora en vendedora desde la edición de usuarios.');
+      return;
+    }
+
+    if (!initialValues && selectedRoleNames.includes('seller') && !form.locationCity.trim()) {
+      setError('Un usuario vendedor debe tener al menos un punto de venta.');
+      return;
+    }
+    if (!initialValues && selectedRoleNames.includes('seller') && (form.status !== 'active' || !form.isActive)) {
+      setError('Una cuenta vendedora debe crearse activa.');
+      return;
+    }
+
     const payload = {
       name: form.name.trim(),
       email: form.email.trim().toLowerCase(),
       phone: form.phone.trim() || null,
       roles: form.roles,
-      location: form.location || null,
       status: form.status,
       isActive: form.isActive
     };
     if (form.password) payload.password = form.password;
+    if (!initialValues && selectedRoleNames.includes('seller')) {
+      payload.locations = [{
+        city: form.locationCity.trim(),
+        street: form.locationStreet.trim(),
+        postalCode: form.locationPostalCode.trim(),
+        country: 'España'
+      }];
+    }
 
     const initialRoleIds = (initialValues?.roles || (initialValues?.role ? [initialValues.role] : [])).map(idOf).map(String).sort();
     const nextRoleIds = [...form.roles].map(String).sort();
     if (initialValues && JSON.stringify(initialRoleIds) === JSON.stringify(nextRoleIds)) delete payload.roles;
-    if (initialValues && String(idOf(initialValues.location) || '') === String(form.location || '')) delete payload.location;
 
     await onSubmit(payload);
   }
@@ -128,7 +146,7 @@ export default function UserForm({
         </label>
         <label>
           <span>{initialValues ? 'Nueva contraseña (opcional)' : 'Contraseña *'}</span>
-          <input type="password" name="password" value={form.password} onChange={change} minLength="12" maxLength="128" autoComplete="new-password" required={!initialValues} />
+          <input type="password" name="password" value={form.password} onChange={change} minLength="4" maxLength="128" autoComplete="new-password" required={!initialValues} />
         </label>
         <label>
           <span>Teléfono</span>
@@ -150,17 +168,24 @@ export default function UserForm({
           </div>
           <small className="hint">Una cuenta puede ser compradora y vendedora. El rol administrador se asigna por separado.</small>
         </fieldset>
-        <label>
-          <span>Ubicación habitual</span>
-          <select name="location" value={form.location} onChange={change}>
-            <option value="">Sin ubicación</option>
-            {locations.map((item) => (
-              <option key={item._id} value={item._id}>
-                {[item.city, item.street].filter(Boolean).join(' · ')}
-              </option>
-            ))}
-          </select>
-        </label>
+        {!initialValues && form.roles.some((roleId) => roles.find((role) => String(role._id) === String(roleId))?.name === 'seller') && (
+          <div className="full-width register-location-fields">
+            <h3>Primer punto de venta *</h3>
+            <label>
+              <span>Ciudad *</span>
+              <input name="locationCity" value={form.locationCity} onChange={change} maxLength={120} required />
+            </label>
+            <label>
+              <span>Calle / dirección</span>
+              <input name="locationStreet" value={form.locationStreet} onChange={change} maxLength={200} />
+            </label>
+            <label>
+              <span>Código postal</span>
+              <input name="locationPostalCode" value={form.locationPostalCode} onChange={change} maxLength={20} />
+            </label>
+            <small className="hint">La dirección se geocodificará desde el backend al crear la cuenta.</small>
+          </div>
+        )}
         <label>
           <span>Estado</span>
           <select name="status" value={form.status} onChange={change}>

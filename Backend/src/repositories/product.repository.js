@@ -15,15 +15,11 @@ class ProductRepository {
           select: 'email',
           populate: {
             path: 'profile',
-            select: 'name phone location',
-            populate: {
-              path: 'location',
-              select: 'city street postalCode'
-            }
+            select: 'name phone'
           }
         }
       })
-      .populate('location', 'city street postalCode')
+      .populate('location', 'user city street postalCode country latitude longitude publicLatitude publicLongitude approximationRadiusMeters')
       .populate({
         path: 'variants',
         match: { deletedAt: null },

@@ -6,7 +6,7 @@ import UserForm from '../../features/users/components/forms/UserForm';
 import { useUsers } from '../../hooks/useUsers';
 import { ROUTES } from '../../routes/paths';
 
-export default function New() {
+export default function UserNewPage() {
   const navigate = useNavigate();
   const {
     create,

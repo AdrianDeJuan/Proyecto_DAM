@@ -17,6 +17,7 @@ const productService = require('../services/product.service');
 const variantService = require('../services/variant.service');
 const imageService = require('../services/image.service');
 const { hashPassword, validatePassword } = require('../utils/password.util');
+const { createPublicCoordinates } = require('../utils/location.util');
 
 // RevokeToken se conserva siempre: un reset de datos no debe reactivar JWT revocados.
 const collectionsToReset = [
@@ -81,7 +82,29 @@ const createEntityImages = async (entityType, entityId, urls = []) => {
   }
 };
 
-const createSeller = async ({ buyerRole, sellerRole, location, displayName, email }) => {
+const createBuyer = async ({ buyerRole, name, email }) => {
+  // El comprador de demostración no tiene contraseña conocida ni ubicaciones.
+  const randomPassword = randomBytes(32).toString('hex');
+  const user = await User.create({
+    email,
+    passwordHash: await hashPassword(randomPassword),
+    roles: [buyerRole._id],
+    status: 'active',
+    isActive: true,
+    deletedAt: null
+  });
+
+  await Profile.create({
+    user: user._id,
+    name,
+    phone: null,
+    deletedAt: null
+  });
+
+  return user;
+};
+
+const createSeller = async ({ buyerRole, sellerRole, displayName, email }) => {
   // El vendedor de demostración no tiene una contraseña conocida ni se usa para login.
   const randomPassword = randomBytes(32).toString('hex');
   const user = await User.create({
@@ -97,7 +120,6 @@ const createSeller = async ({ buyerRole, sellerRole, location, displayName, emai
     user: user._id,
     name: displayName,
     phone: null,
-    location: location._id,
     deletedAt: null
   });
 
@@ -519,11 +541,12 @@ const categoryDefinitions = [
 ];
 
 const locationDefinitions = [
-  { city: 'Valencia', street: 'Calle Colón', postalCode: '46004' },
-  { city: 'Madrid', street: 'Calle de Alcalá', postalCode: '28014' },
-  { city: 'Barcelona', street: 'Carrer de Mallorca', postalCode: '08013' },
-  { city: 'Sevilla', street: 'Avenida de la Constitución', postalCode: '41004' },
-  { city: 'Bilbao', street: 'Gran Vía', postalCode: '48011' }
+  { userIndex: 0, city: 'Valencia', street: 'Calle Colón', postalCode: '46004', latitude: 39.4699, longitude: -0.3763 },
+  { userIndex: 1, city: 'Madrid', street: 'Calle de Alcalá', postalCode: '28014', latitude: 40.4168, longitude: -3.7038 },
+  { userIndex: 2, city: 'Barcelona', street: 'Carrer de Mallorca', postalCode: '08013', latitude: 41.3874, longitude: 2.1686 },
+  { userIndex: 3, city: 'Sevilla', street: 'Avenida de la Constitución', postalCode: '41004', latitude: 37.3891, longitude: -5.9845 },
+  // El primer vendedor dispone de dos puntos de venta para demostrar la relación 1:N.
+  { userIndex: 0, city: 'Bilbao', street: 'Gran Vía', postalCode: '48011', latitude: 43.2630, longitude: -2.9350 }
 ];
 
 const sellerDefinitions = [
@@ -576,14 +599,6 @@ const seedDatabase = async () => {
       }
     ]);
 
-    const locations = await Location.create(
-      locationDefinitions.map((location) => ({
-        ...location,
-        isActive: true,
-        deletedAt: null
-      }))
-    );
-
     const categories = await Category.create(
       categoryDefinitions.map((definition) => ({
         name: definition.name,
@@ -621,8 +636,13 @@ const seedDatabase = async () => {
       user: admin._id,
       name: adminConfig.name,
       phone: null,
-      location: locations[0]._id,
       deletedAt: null
+    });
+
+    const demoBuyer = await createBuyer({
+      buyerRole,
+      name: 'Comprador de demostración',
+      email: 'comprador.demo@revendia.local'
     });
 
     const sellers = [];
@@ -630,9 +650,41 @@ const seedDatabase = async () => {
       sellers.push(await createSeller({
         buyerRole,
         sellerRole,
-        location: locations[index % locations.length],
         ...sellerDefinition
       }));
+    }
+
+    // Cada punto de venta pertenece a un vendedor. El primer vendedor tiene dos.
+    const locations = [];
+    const locationsBySeller = new Map();
+    for (const definition of locationDefinitions) {
+      const seller = sellers[definition.userIndex];
+      const publicCoordinates = createPublicCoordinates(definition.latitude, definition.longitude);
+      const location = await Location.create({
+        user: seller.user,
+        city: definition.city,
+        street: definition.street,
+        postalCode: definition.postalCode,
+        country: 'España',
+        formattedAddress: `${definition.street}, ${definition.postalCode} ${definition.city}, España`,
+        latitude: definition.latitude,
+        longitude: definition.longitude,
+        ...publicCoordinates,
+        isActive: true,
+        deletedAt: null
+      });
+      locations.push(location);
+      const key = String(seller.user);
+      const sellerLocations = locationsBySeller.get(key) || [];
+      sellerLocations.push(location);
+      locationsBySeller.set(key, sellerLocations);
+    }
+
+    for (const seller of sellers) {
+      const ownedLocations = locationsBySeller.get(String(seller.user)) || [];
+      if (!ownedLocations.some((location) => location.isActive && !location.deletedAt)) {
+        throw new Error(`El vendedor ${seller.displayName} no tiene un punto de venta activo.`);
+      }
     }
 
     // Se crean los productos por rondas para que los más recientes del Home
@@ -648,11 +700,14 @@ const seedDatabase = async () => {
         const definition = categoryDefinition.products[round];
         if (!definition) continue;
 
+        const seller = sellers[productIndex % sellers.length];
+        const ownedLocations = locationsBySeller.get(String(seller.user));
+        const location = ownedLocations[round % ownedLocations.length];
         const result = await createDemoProduct({
           definition,
           category: categoriesByKey[categoryDefinition.key],
-          seller: sellers[productIndex % sellers.length],
-          location: locations[(productIndex * 2) % locations.length]
+          seller,
+          location
         });
 
         createdProducts.push(result);
@@ -673,7 +728,7 @@ const seedDatabase = async () => {
       throw new Error('No se pudieron verificar todas las referencias Product.variants.');
     }
 
-    const [productCount, variantCount, categoryCount, sellerCount, sellerUsersWithBothRoles, seededAdmin] = await Promise.all([
+    const [productCount, variantCount, categoryCount, sellerCount, sellerUsersWithBothRoles, seededAdmin, seededBuyer, adminLocationCount, buyerLocationCount] = await Promise.all([
       Product.countDocuments({ deletedAt: null }),
       Variant.countDocuments({ deletedAt: null }),
       Category.countDocuments({ deletedAt: null }),
@@ -682,11 +737,21 @@ const seedDatabase = async () => {
         _id: { $in: sellers.map((seller) => seller.user) },
         roles: { $all: [buyerRole._id, sellerRole._id] }
       }),
-      User.findById(admin._id).select('roles').lean()
+      User.findById(admin._id).select('roles').lean(),
+      User.findById(demoBuyer._id).select('roles').lean(),
+      Location.countDocuments({ user: admin._id }),
+      Location.countDocuments({ user: demoBuyer._id })
     ]);
 
     const adminHasOnlyAdminRole = seededAdmin?.roles?.length === 1 &&
       String(seededAdmin.roles[0]) === String(adminRole._id);
+    const buyerHasOnlyBuyerRole = seededBuyer?.roles?.length === 1 &&
+      String(seededBuyer.roles[0]) === String(buyerRole._id);
+    const sellersWithActiveLocations = await Location.distinct('user', {
+      user: { $in: sellers.map((seller) => seller.user) },
+      deletedAt: null,
+      isActive: true
+    });
 
     if (
       productCount !== createdProducts.length ||
@@ -694,23 +759,29 @@ const seedDatabase = async () => {
       categoryCount !== categoryDefinitions.length ||
       sellerCount !== sellerDefinitions.length ||
       sellerUsersWithBothRoles !== sellerDefinitions.length ||
-      !adminHasOnlyAdminRole
+      sellersWithActiveLocations.length !== sellerDefinitions.length ||
+      adminLocationCount !== 0 ||
+      buyerLocationCount !== 0 ||
+      !adminHasOnlyAdminRole ||
+      !buyerHasOnlyBuyerRole
     ) {
       throw new Error('Los recuentos finales o las asignaciones de roles no coinciden con los datos creados.');
     }
 
     console.log('\n✅ Seeder de demostración completado.');
     console.log('----------------------------------------------------');
-    console.log(`Administrador: ${admin.email}`);
+    console.log(`Administrador: ${admin.email} (sin ubicaciones)`);
+    console.log(`Comprador de demostración: ${demoBuyer.email} (rol buyer y 0 ubicaciones)`);
     console.log(`Ubicaciones creadas: ${locations.length} (${locations.map((item) => item.city).join(', ')})`);
     console.log(`Categorías creadas: ${categoryCount} (${categories.map((item) => item.name).join(', ')})`);
-    console.log(`Vendedores de demostración: ${sellerCount} (roles buyer + seller verificados)`);
+    console.log(`Vendedores de demostración: ${sellerCount} (roles buyer + seller y puntos de venta verificados)`);
     console.log(`Productos publicados: ${productCount}`);
     console.log(`Variantes creadas y verificadas: ${variantCount}`);
     console.log(`Imágenes asociadas a categorías, productos y variantes: ${totalImages}`);
     console.log(`Referencias Product.variants: verificadas en ${createdProducts.length} productos`);
     console.log(`Tokens revocados conservados: ${preservedRevokedTokens}`);
     console.log('El administrador conserva únicamente el rol admin; las cuentas comerciales tienen buyer + seller.');
+    console.log('Cada punto de venta pertenece a su vendedor; el primer vendedor tiene dos ubicaciones.');
     console.log('Las cuentas de vendedor de demostración usan contraseñas aleatorias y no están destinadas al login.');
     console.log('La contraseña del administrador no se muestra por seguridad.');
     console.log('----------------------------------------------------');

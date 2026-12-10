@@ -6,8 +6,7 @@ export default function useProfile() {
   const {
     currentUser,
     isAuthenticated,
-    updateCurrentUserProfile,
-    updateCurrentUserRoles
+    updateCurrentUserProfile
   } = useAppContext();
 
   const [loading, setLoading] = useState(false);
@@ -79,21 +78,6 @@ export default function useProfile() {
     }
   }, [updateCurrentUserProfile]);
 
-  const enableSeller = useCallback(async (sellerData = {}) => {
-    setLoading(true);
-    setError('');
-
-    try {
-      const result = await profileService.enableSellerProfile(sellerData);
-      updateCurrentUserRoles(result);
-      return result;
-    } catch (requestError) {
-      setError(requestError.message || 'No se pudo activar el perfil de vendedor.');
-      throw requestError;
-    } finally {
-      setLoading(false);
-    }
-  }, [updateCurrentUserRoles]);
 
   return {
     profile: currentUser?.profile || null,
@@ -102,7 +86,6 @@ export default function useProfile() {
     loadProfile,
     updateProfile,
     updateAvatar,
-    removeAvatar,
-    enableSeller
+    removeAvatar
   };
 }

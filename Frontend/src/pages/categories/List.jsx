@@ -6,7 +6,7 @@ import { useCategories } from '../../hooks/useCategories';
 import CategoryCard from '../../features/categories/components/cards/CategoryCard';
 import { ROUTES } from '../../routes/paths';
 
-export default function List() {
+export default function CategoryListPage() {
   const {
     items,
     loading,

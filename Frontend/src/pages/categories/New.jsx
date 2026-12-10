@@ -5,7 +5,7 @@ import CategoryForm from '../../features/categories/components/forms/CategoryFor
 import { useCategories } from '../../hooks/useCategories';
 import { ROUTES } from '../../routes/paths';
 
-export default function New() {
+export default function CategoryNewPage() {
   const navigate = useNavigate();
   const { create, error } = useCategories();
   const [submitting, setSubmitting] = useState(false);

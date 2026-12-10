@@ -9,4 +9,3 @@ export { default as useProfile } from './useProfile';
 export { default as useShopHome } from './useShopHome';
 export { default as useShopProducts } from './useShopProducts';
 export { default as useShopProduct } from './useShopProduct';
-export { default as useProductAssistant } from './useProductAssistant';

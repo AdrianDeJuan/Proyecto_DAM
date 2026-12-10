@@ -1,12 +1,16 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import ErrorMessage from '../../components/ErrorMessage';
 import { Link } from 'react-router-dom';
 import Skeleton from '../../components/Skeleton';
+import AdminFilterPanel from '../../features/shared/components/admin/AdminFilterPanel';
+import { matchesAdminSearch, countActiveAdminFilters } from '../../features/shared/utils/admin-filters';
 import { useCategories } from '../../hooks/useCategories';
 import CategoryCard from '../../features/categories/components/cards/CategoryCard';
 import { ROUTES } from '../../routes/paths';
 
-export default function AdminDashboard() {
+const DEFAULT_FILTERS = { search: '', activity: 'all', attributes: 'all' };
+
+export default function CategoryAdminDashboardPage() {
   const {
     items,
     deletedItems,
@@ -20,6 +24,8 @@ export default function AdminDashboard() {
   const [showDeleted, setShowDeleted] = useState(false);
   const [busyId, setBusyId] = useState('');
   const [feedback, setFeedback] = useState('');
+  const [filters, setFilters] = useState(DEFAULT_FILTERS);
+  const updateFilter = (key, value) => setFilters((current) => ({ ...current, [key]: value }));
   useEffect(() => {
     loadDashboard().catch(() => { });
   }, [loadDashboard]);
@@ -64,7 +70,22 @@ export default function AdminDashboard() {
 
   const activeCount = items.filter((item) => item.isActive !== false).length;
   const inactiveCount = items.length - activeCount;
-  const rows = showDeleted ? deletedItems : items;
+  const sourceRows = showDeleted ? deletedItems : items;
+  const rows = useMemo(() => sourceRows.filter((item) => {
+    if (!matchesAdminSearch([item.name, item.slug, item.description], filters.search)) return false;
+    if (filters.activity === 'active' && item.isActive === false) return false;
+    if (filters.activity === 'inactive' && item.isActive !== false) return false;
+
+    const hasProduct = (item.productAttributes || []).length > 0;
+    const hasVariant = (item.variantAttributes || []).length > 0;
+    if (filters.attributes === 'product' && !hasProduct) return false;
+    if (filters.attributes === 'variant' && !hasVariant) return false;
+    if (filters.attributes === 'both' && !(hasProduct && hasVariant)) return false;
+    if (filters.attributes === 'none' && (hasProduct || hasVariant)) return false;
+    return true;
+  }), [sourceRows, filters]);
+  const activeFiltersCount = countActiveAdminFilters(filters);
+  const clearFilters = () => setFilters(DEFAULT_FILTERS);
   return <section className="admin-dashboard page-enter">
     <header className="admin-page-header">
       <div>
@@ -150,18 +171,51 @@ export default function AdminDashboard() {
         to={ROUTES.categoryList}>Ver listado completo</Link>
     </div>
 
+    <AdminFilterPanel
+      title="Filtros de categorías"
+      searchValue={filters.search}
+      searchPlaceholder="Nombre, slug o descripción..."
+      onSearchChange={(value) => updateFilter('search', value)}
+      activeFilterCount={activeFiltersCount}
+      resultCount={rows.length}
+      totalCount={sourceRows.length}
+      onClear={clearFilters}
+    >
+      <label className="admin-filter-control">
+        <span>Actividad</span>
+        <select value={filters.activity} onChange={(event) => updateFilter('activity', event.target.value)}>
+          <option value="all">Todas</option>
+          <option value="active">Activas</option>
+          <option value="inactive">Inactivas</option>
+        </select>
+      </label>
+      <label className="admin-filter-control">
+        <span>Atributos dinámicos</span>
+        <select value={filters.attributes} onChange={(event) => updateFilter('attributes', event.target.value)}>
+          <option value="all">Cualquier configuración</option>
+          <option value="product">Con atributos de producto</option>
+          <option value="variant">Con atributos de variante</option>
+          <option value="both">Con ambos tipos</option>
+          <option value="none">Sin atributos dinámicos</option>
+        </select>
+      </label>
+    </AdminFilterPanel>
+
     {loading ?
       <Skeleton
         variant="card"
         count={3} /> :
       rows.length === 0 ? <div className="admin-empty card">
         <h2>
-          {showDeleted ? 'La papelera está vacía' : 'No hay categorías'}
+          {sourceRows.length > 0 ? 'Sin resultados para estos filtros' : (showDeleted ? 'La papelera está vacía' : 'No hay categorías')}
         </h2>
         <p>
-          {showDeleted ? 'Los registros eliminados aparecerán aquí.' : 'Todavía no hay registros para gestionar.'}
+          {sourceRows.length > 0
+            ? 'No hay registros que coincidan con los filtros seleccionados.'
+            : (showDeleted ? 'Los registros eliminados aparecerán aquí.' : 'Todavía no hay registros para gestionar.')}
         </p>
-        {!showDeleted && <Link
+        {sourceRows.length > 0 && <button type="button" className="button button-ghost" onClick={clearFilters}>Limpiar filtros</button>}
+        {!showDeleted && sourceRows.length === 0 && <Link
           className="button"
           to={ROUTES.categoryNew}>Crear categoría</Link>}
       </div> : <div className="admin-entity-grid">

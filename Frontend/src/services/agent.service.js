@@ -1,36 +1,22 @@
-const AGENT_API_URL = (
-  import.meta.env.VITE_AGENT_API_URL || 'http://localhost:3100/api'
-).replace(/\/$/, '');
+import { apiPost } from './api';
 
+/**
+ * El Gateway es el único punto de entrada HTTP del frontend.
+ * La ruta /agents será reenviada por él al backend de agentes.
+ */
 async function post(path, data, { signal } = {}) {
-  let response;
-
   try {
-    response = await fetch(`${AGENT_API_URL}${path}`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(data),
-      ...(signal ? { signal } : {})
-    });
+    return await apiPost(path, data, { signal });
   } catch (error) {
     if (error?.name === 'AbortError') throw error;
-    throw new Error('No se pudo conectar con el asistente de ReVendia. Comprueba que su servidor esté encendido.');
-  }
 
-  const payload = await response.json().catch(() => null);
+    // Los errores HTTP del Gateway/backend ya contienen un mensaje útil.
+    if (Number.isInteger(error?.status)) throw error;
 
-  if (!response.ok || payload?.success === false) {
-    const error = new Error(
-      payload?.error?.message || `El asistente respondió con el error ${response.status}.`
+    throw new Error(
+      'No se pudo conectar con el asistente de ReVendia. Comprueba que los servidores estén encendidos.'
     );
-    error.status = response.status;
-    error.code = payload?.error?.code;
-    throw error;
   }
-
-  return payload && Object.prototype.hasOwnProperty.call(payload, 'data')
-    ? payload.data
-    : payload;
 }
 
 function toNullableNumber(value) {
@@ -94,7 +80,6 @@ export function createProductAssistantContext(product, recommendations = []) {
       : null,
     attributes: toSafeAttributes(product?.attributes),
     variants: variants.slice(0, 30).map((variant) => ({
-      sku: variant?.sku ? String(variant.sku).slice(0, 100) : null,
       attributes: toSafeAttributes(variant?.attributes),
       price: toNullableNumber(variant?.price),
       stock: toNullableNumber(variant?.stock)

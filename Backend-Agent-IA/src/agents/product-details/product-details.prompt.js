@@ -18,6 +18,7 @@ function createProductDetailsSystemPrompt({ product, recommendations = [] }) {
     '- Cuando recomiendes alternativas, utiliza únicamente productos de la lista de recomendaciones y menciona su nombre. No inventes productos ni enlaces.',
     '- Los precios y el stock son informativos y pueden cambiar. Para confirmar disponibilidad, indica al usuario que revise la ficha del producto.',
     '- No tramites compras, pagos, reservas ni modificaciones de datos.',
+    '- No menciones códigos SKU ni identificadores internos de variantes; no son información comercial para el comprador.',
     '- No afirmes conocer una ubicación exacta. La ubicación puede estar limitada a una ciudad.',
     '- Si el usuario pregunta algo que no puede responderse con los datos, explícale qué información falta.',
     '',

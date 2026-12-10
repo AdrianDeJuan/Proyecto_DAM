@@ -6,7 +6,7 @@ import { useLocations } from '../../hooks/useLocations';
 import LocationCard from '../../features/locations/components/cards/LocationCard';
 import { ROUTES } from '../../routes/paths';
 
-export default function List() {
+export default function LocationListPage() {
   const {
     items,
     loading,

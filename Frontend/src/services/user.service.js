@@ -10,8 +10,7 @@ function normalizeUser(user) {
   return {
     ...user,
     name: profile.name || '',
-    phone: profile.phone || '',
-    location: profile.location || null
+    phone: profile.phone || ''
   };
 }
 
@@ -32,16 +31,9 @@ export const getUserByEmail = async (email) =>
   normalizeUser(await apiGet(`${basePath}/email/${encodeURIComponent(email)}`));
 
 export async function getUserFormOptions() {
-  const [roles, locations] = await Promise.all([
-    apiGet('/roles'),
-    apiGet('/locations')
-  ]);
-
+  const roles = await apiGet('/roles');
   return {
     roles: (roles || []).filter(
-      (item) => item.isActive !== false && !item.deletedAt
-    ),
-    locations: (locations || []).filter(
       (item) => item.isActive !== false && !item.deletedAt
     )
   };

@@ -22,11 +22,6 @@ const profileSchema = new mongoose.Schema(
       trim: true,
       maxlength: 40
     },
-    location: {
-      type: mongoose.Schema.Types.ObjectId,
-      ref: 'Location',
-      default: null
-    },
     deletedAt: {
       type: Date,
       default: null

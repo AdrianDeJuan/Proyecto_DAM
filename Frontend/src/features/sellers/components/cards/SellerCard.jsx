@@ -8,6 +8,8 @@ export default function SellerCard({
   onToggleActive,
   busyId
 }) {
+  const ownerAccountDeleted = Boolean(item.user?.deletedAt);
+
   return <article className={`card admin-entity-card${deleted ? ' admin-row-deleted' : ''}`}>
     <div className="admin-entity-card-head">
       <div>
@@ -43,7 +45,8 @@ export default function SellerCard({
         disabled={busyId === item._id}
         className="button button-danger"
         onClick={() => onDelete(item)}>Eliminar</button>}
-      {deleted && onRestore && <button
+      {deleted && ownerAccountDeleted && <small className="hint full-width">Este perfil se eliminó junto con su cuenta. Para restaurarlo, utiliza la papelera de usuarios.</small>}
+      {deleted && !ownerAccountDeleted && onRestore && <button
         type="button"
         disabled={busyId === item._id}
         className="button"

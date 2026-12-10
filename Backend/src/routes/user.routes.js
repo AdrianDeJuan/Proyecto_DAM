@@ -16,22 +16,27 @@ const active = z.object({ isActive: z.boolean() });
 const fields = {
   name: z.string().trim().min(2).max(120),
   email: z.string().trim().email().max(200),
-  password: z.string().min(12).max(128),
+  password: z.string().min(4, 'La contraseña debe tener al menos 4 caracteres').max(128),
   phone: z.string().trim().max(40).nullable(),
   roles: z.array(mongoId).min(1),
-  location: mongoId.nullable(),
   status: z.enum(['active',
     'inactive',
     'suspended']),
   isActive: z.boolean()
 };
+const initialLocationSchema = z.object({
+  city: z.string().trim().min(1).max(120),
+  street: z.string().trim().max(200).optional(),
+  postalCode: z.string().trim().max(20).optional(),
+  country: z.string().trim().min(1).max(100).optional()
+}).strict();
 const createSchema = z.object({
   name: fields.name,
   email: fields.email,
   password: fields.password,
   phone: fields.phone.optional(),
   roles: fields.roles,
-  location: fields.location.optional(),
+  locations: z.array(initialLocationSchema).min(1).max(10).optional(),
   status: fields.status.optional(),
   isActive: fields.isActive.optional()
 });
@@ -41,7 +46,6 @@ const updateSchema = z.object({
   password: fields.password.optional(),
   phone: fields.phone.optional(),
   roles: fields.roles.optional(),
-  location: fields.location.optional(),
   status: fields.status.optional(),
   isActive: fields.isActive.optional()
 }).refine((data) => Object.keys(data).length > 0, 'Debes enviar al menos un campo para actualizar');

@@ -32,7 +32,6 @@ const productSchema = z.object({
   category: categorySchema,
   attributes: attributesSchema,
   variants: z.array(z.object({
-    sku: z.string().max(100).nullable().optional(),
     attributes: attributesSchema,
     price: nullablePriceSchema,
     stock: z.number().finite().nonnegative().nullable().optional()

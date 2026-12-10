@@ -1,215 +1,120 @@
 import { Navigate, Route, Routes } from 'react-router-dom';
 import Layout from '../components/Layout.jsx';
-import RequireAdmin from '../components/RequireAdmin.jsx';
-import RequireAuth from '../components/RequireAuth.jsx';
-import Login from '../pages/auth/Login.jsx';
-import Register from '../pages/auth/Register.jsx';
-import Profile from '../pages/profile/Profile.jsx';
-import ProductAdminDashboard from '../pages/products/AdminDashboard.jsx';
-import ProductList from '../pages/products/List.jsx';
-import ProductNew from '../pages/products/New.jsx';
-import ProductEdit from '../pages/products/Edit.jsx';
-import ProductDetail from '../pages/products/Detail.jsx';
-import CategoryAdminDashboard from '../pages/categories/AdminDashboard.jsx';
-import CategoryList from '../pages/categories/List.jsx';
-import CategoryNew from '../pages/categories/New.jsx';
-import CategoryEdit from '../pages/categories/Edit.jsx';
-import LocationAdminDashboard from '../pages/locations/AdminDashboard.jsx';
-import LocationList from '../pages/locations/List.jsx';
-import LocationNew from '../pages/locations/New.jsx';
-import LocationEdit from '../pages/locations/Edit.jsx';
-import RoleAdminDashboard from '../pages/roles/AdminDashboard.jsx';
-import RoleList from '../pages/roles/List.jsx';
-import RoleNew from '../pages/roles/New.jsx';
-import RoleEdit from '../pages/roles/Edit.jsx';
-import UserAdminDashboard from '../pages/users/AdminDashboard.jsx';
-import UserList from '../pages/users/List.jsx';
-import UserNew from '../pages/users/New.jsx';
-import UserEdit from '../pages/users/Edit.jsx';
-import SellerAdminDashboard from '../pages/sellers/AdminDashboard.jsx';
-import SellerList from '../pages/sellers/List.jsx';
-import SellerNew from '../pages/sellers/New.jsx';
-import SellerEdit from '../pages/sellers/Edit.jsx';
-import VariantAdminDashboard from '../pages/variants/AdminDashboard.jsx';
-import VariantList from '../pages/variants/List.jsx';
-import VariantNew from '../pages/variants/New.jsx';
-import VariantEdit from '../pages/variants/Edit.jsx';
-import ShopHome from '../pages/shop/Home.jsx';
-import Shop from '../pages/shop/Shop.jsx';
-import ShopDetails from '../pages/shop/ShopDetails.jsx';
+import RequireAdmin from './guards/RequireAdmin.jsx';
+import RequireAuth from './guards/RequireAuth.jsx';
+import GuestOnly from './guards/GuestOnly.jsx';
+
+import LoginPage from '../pages/auth/Login.jsx';
+import RegisterPage from '../pages/auth/Register.jsx';
+import ProfilePage from '../pages/profile/Profile.jsx';
+
+import ProductAdminDashboardPage from '../pages/products/AdminDashboard.jsx';
+import ProductListPage from '../pages/products/List.jsx';
+import ProductNewPage from '../pages/products/New.jsx';
+import ProductEditPage from '../pages/products/Edit.jsx';
+import ProductDetailPage from '../pages/products/Detail.jsx';
+
+import CategoryAdminDashboardPage from '../pages/categories/AdminDashboard.jsx';
+import CategoryListPage from '../pages/categories/List.jsx';
+import CategoryNewPage from '../pages/categories/New.jsx';
+import CategoryEditPage from '../pages/categories/Edit.jsx';
+
+import LocationAdminDashboardPage from '../pages/locations/AdminDashboard.jsx';
+import LocationListPage from '../pages/locations/List.jsx';
+import LocationNewPage from '../pages/locations/New.jsx';
+import LocationEditPage from '../pages/locations/Edit.jsx';
+
+import RoleAdminDashboardPage from '../pages/roles/AdminDashboard.jsx';
+import RoleListPage from '../pages/roles/List.jsx';
+import RoleNewPage from '../pages/roles/New.jsx';
+import RoleEditPage from '../pages/roles/Edit.jsx';
+
+import UserAdminDashboardPage from '../pages/users/AdminDashboard.jsx';
+import UserListPage from '../pages/users/List.jsx';
+import UserNewPage from '../pages/users/New.jsx';
+import UserEditPage from '../pages/users/Edit.jsx';
+
+import SellerAdminDashboardPage from '../pages/sellers/AdminDashboard.jsx';
+import SellerListPage from '../pages/sellers/List.jsx';
+import SellerNewPage from '../pages/sellers/New.jsx';
+import SellerEditPage from '../pages/sellers/Edit.jsx';
+
+import VariantAdminDashboardPage from '../pages/variants/AdminDashboard.jsx';
+import VariantListPage from '../pages/variants/List.jsx';
+import VariantNewPage from '../pages/variants/New.jsx';
+import VariantEditPage from '../pages/variants/Edit.jsx';
+
+import ShopHomePage from '../pages/shop/Home.jsx';
+import ShopCatalogPage from '../pages/shop/Shop.jsx';
+import ShopDetailsPage from '../pages/shop/ShopDetails.jsx';
 
 export default function AppRoutes() {
   return (
     <Routes>
-      <Route
-        path="/"
-        element={<ShopHome />}
-      />
-
+      {/* Public storefront pages. */}
+      <Route path="/" element={<ShopHomePage />} />
       <Route
         path="/shop"
         element={<Navigate to="/shop/products" replace />}
       />
+      <Route path="/shop/products" element={<ShopCatalogPage />} />
+      <Route path="/shop/products/:slug" element={<ShopDetailsPage />} />
 
-      <Route
-        path="/shop/products"
-        element={<Shop />}
-      />
-
-      <Route
-        path="/shop/products/:slug"
-        element={<ShopDetails />}
-      />
-
-      <Route
-        path="/login"
-        element={<Login />}
-      />
-
-      <Route
-        path="/register"
-        element={<Register />}
-      />
-
-      <Route
-        path="/profile"
-        element={(
-          <RequireAuth>
-            <Profile />
-          </RequireAuth>
-        )}
-      />
-
-      <Route
-        path="/"
-        element={(
-          <RequireAdmin>
-            <Layout />
-          </RequireAdmin>
-        )}>
-        <Route
-          path="admin/products"
-          element={<ProductAdminDashboard />} />
-
-        <Route
-          path="products"
-          element={<ProductList />} />
-
-        <Route
-          path="products/new"
-          element={<ProductNew />} />
-
-        <Route
-          path="products/:id/edit"
-          element={<ProductEdit />} />
-
-        <Route
-          path="products/:productId/variants/new"
-          element={<VariantNew />} />
-
-        <Route
-          path="products/:id"
-          element={<ProductDetail />} />
-
-        {/* La página ProductDetails está desactivada y no se utiliza. */}
-
-        <Route
-          path="admin/categories"
-          element={<CategoryAdminDashboard />} />
-
-        <Route
-          path="admin/categories/list"
-          element={<CategoryList />} />
-
-        <Route
-          path="admin/categories/new"
-          element={<CategoryNew />} />
-
-        <Route
-          path="admin/categories/:id/edit"
-          element={<CategoryEdit />} />
-
-        <Route
-          path="admin/locations"
-          element={<LocationAdminDashboard />} />
-
-        <Route
-          path="admin/locations/list"
-          element={<LocationList />} />
-
-        <Route
-          path="admin/locations/new"
-          element={<LocationNew />} />
-
-        <Route
-          path="admin/locations/:id/edit"
-          element={<LocationEdit />} />
-
-        <Route
-          path="admin/roles"
-          element={<RoleAdminDashboard />} />
-
-        <Route
-          path="admin/roles/list"
-          element={<RoleList />} />
-
-        <Route
-          path="admin/roles/new"
-          element={<RoleNew />} />
-
-        <Route
-          path="admin/roles/:id/edit"
-          element={<RoleEdit />} />
-
-        <Route
-          path="admin/users"
-          element={<UserAdminDashboard />} />
-
-        <Route
-          path="admin/users/list"
-          element={<UserList />} />
-
-        <Route
-          path="admin/users/new"
-          element={<UserNew />} />
-
-        <Route
-          path="admin/users/:id/edit"
-          element={<UserEdit />} />
-
-        <Route
-          path="admin/sellers"
-          element={<SellerAdminDashboard />} />
-
-        <Route
-          path="admin/sellers/list"
-          element={<SellerList />} />
-
-        <Route
-          path="admin/sellers/new"
-          element={<SellerNew />} />
-
-        <Route
-          path="admin/sellers/:id/edit"
-          element={<SellerEdit />} />
-
-        <Route
-          path="admin/variants"
-          element={<VariantAdminDashboard />} />
-
-        <Route
-          path="admin/variants/list"
-          element={<VariantList />} />
-
-        <Route
-          path="admin/variants/new"
-          element={<VariantNew />} />
-
-        <Route
-          path="admin/variants/:id/edit"
-          element={<VariantEdit />} />
-
+      {/* Only visitors without an active session can open these pages. */}
+      <Route element={<GuestOnly redirectTo="/" />}>
+        <Route path="/login" element={<LoginPage />} />
       </Route>
+      <Route element={<GuestOnly redirectTo="/profile" />}>
+        <Route path="/register" element={<RegisterPage />} />
+      </Route>
+
+      {/* Any authenticated user can open their profile. */}
+      <Route element={<RequireAuth />}>
+        <Route path="/profile" element={<ProfilePage />} />
+      </Route>
+
+      {/* Admin guard is separate from the admin layout and its pages. */}
+      <Route element={<RequireAdmin />}>
+        <Route element={<Layout />}>
+          <Route path="admin/products" element={<ProductAdminDashboardPage />} />
+          <Route path="products" element={<ProductListPage />} />
+          <Route path="products/new" element={<ProductNewPage />} />
+          <Route path="products/:id/edit" element={<ProductEditPage />} />
+          <Route path="products/:productId/variants/new" element={<VariantNewPage />} />
+          <Route path="products/:id" element={<ProductDetailPage />} />
+
+          <Route path="admin/categories" element={<CategoryAdminDashboardPage />} />
+          <Route path="admin/categories/list" element={<CategoryListPage />} />
+          <Route path="admin/categories/new" element={<CategoryNewPage />} />
+          <Route path="admin/categories/:id/edit" element={<CategoryEditPage />} />
+
+          <Route path="admin/locations" element={<LocationAdminDashboardPage />} />
+          <Route path="admin/locations/list" element={<LocationListPage />} />
+          <Route path="admin/locations/new" element={<LocationNewPage />} />
+          <Route path="admin/locations/:id/edit" element={<LocationEditPage />} />
+
+          <Route path="admin/roles" element={<RoleAdminDashboardPage />} />
+          <Route path="admin/roles/list" element={<RoleListPage />} />
+          <Route path="admin/roles/new" element={<RoleNewPage />} />
+          <Route path="admin/roles/:id/edit" element={<RoleEditPage />} />
+
+          <Route path="admin/users" element={<UserAdminDashboardPage />} />
+          <Route path="admin/users/list" element={<UserListPage />} />
+          <Route path="admin/users/new" element={<UserNewPage />} />
+          <Route path="admin/users/:id/edit" element={<UserEditPage />} />
+
+          <Route path="admin/sellers" element={<SellerAdminDashboardPage />} />
+          <Route path="admin/sellers/list" element={<SellerListPage />} />
+          <Route path="admin/sellers/new" element={<SellerNewPage />} />
+          <Route path="admin/sellers/:id/edit" element={<SellerEditPage />} />
+
+          <Route path="admin/variants" element={<VariantAdminDashboardPage />} />
+          <Route path="admin/variants/list" element={<VariantListPage />} />
+          <Route path="admin/variants/new" element={<VariantNewPage />} />
+          <Route path="admin/variants/:id/edit" element={<VariantEditPage />} />
+        </Route>
+      </Route>
+
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
   );

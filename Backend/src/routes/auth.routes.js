@@ -11,13 +11,36 @@ const loginSchema = z.object({
   password: z.string().min(1).max(128)
 }).strict();
 
+const locationSchema = z.object({
+  city: z.string().trim().min(1).max(120),
+  street: z.string().trim().max(200).optional(),
+  postalCode: z.string().trim().max(20).optional(),
+  country: z.string().trim().min(1).max(100).optional()
+}).strict();
+
 const registerSchema = z.object({
   name: z.string().trim().min(2).max(120),
   email: z.string().trim().email().max(200),
-  password: z.string().min(12).max(128),
+  password: z.string().min(4, 'La contraseña debe tener al menos 4 caracteres').max(128),
   phone: z.string().trim().max(40).optional(),
-  isSeller: z.boolean().optional().default(false)
-}).strict();
+  isSeller: z.boolean().optional().default(false),
+  locations: z.array(locationSchema).min(1).max(10).optional()
+}).strict().superRefine((data, context) => {
+  if (data.isSeller && (!data.locations || data.locations.length === 0)) {
+    context.addIssue({
+      code: z.ZodIssueCode.custom,
+      path: ['locations'],
+      message: 'Para registrarte como vendedor debes indicar al menos un punto de venta.'
+    });
+  }
+  if (!data.isSeller && data.locations?.length) {
+    context.addIssue({
+      code: z.ZodIssueCode.custom,
+      path: ['locations'],
+      message: 'Las cuentas compradoras no necesitan puntos de venta.'
+    });
+  }
+});
 
 /**
  * @swagger
@@ -41,12 +64,16 @@ const registerSchema = z.object({
  *                 format: email
  *               password:
  *                 type: string
- *                 minLength: 12
+ *                 minLength: 4
  *               phone:
  *                 type: string
  *               isSeller:
  *                 type: boolean
- *                 description: Si es true, asigna buyer y seller a la misma cuenta.
+ *                 description: Si es true, asigna buyer y seller y exige al menos una ubicación.
+ *               locations:
+ *                 type: array
+ *                 minItems: 1
+ *                 description: Puntos de venta iniciales del usuario vendedor.
  *     responses:
  *       201:
  *         description: Cuenta creada y sesión iniciada con rol buyer y seller opcional

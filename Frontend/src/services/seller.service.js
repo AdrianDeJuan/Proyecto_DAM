@@ -12,8 +12,7 @@ function normalizeSeller(seller) {
     user: seller.user ? {
       ...seller.user,
       name: userProfile.name || '',
-      phone: userProfile.phone || '',
-      location: userProfile.location || null
+      phone: userProfile.phone || ''
     } : seller.user
   };
 }
@@ -70,8 +69,7 @@ export async function getSellerFormOptions(excludeSellerId) {
       return {
         ...user,
         name: profile.name || '',
-        phone: profile.phone || '',
-        location: profile.location || null
+        phone: profile.phone || ''
       };
     })
   };

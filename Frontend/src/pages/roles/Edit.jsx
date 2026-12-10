@@ -6,7 +6,7 @@ import RoleForm from '../../features/roles/components/forms/RoleForm';
 import { useRoles } from '../../hooks/useRoles';
 import { ROUTES } from '../../routes/paths';
 
-export default function Edit() {
+export default function RoleEditPage() {
   const { id } = useParams();
   const navigate = useNavigate();
   const {

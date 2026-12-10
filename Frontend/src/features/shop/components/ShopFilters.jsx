@@ -2,6 +2,25 @@ import SearchInput from '../../../components/SearchInput.jsx';
 import FilterSelect from '../../../components/FilterSelect.jsx';
 import DynamicFilters from './DynamicFilters.jsx';
 
+function countActiveFilters(filters = {}) {
+  const standardFilters = [
+    filters.search,
+    filters.category,
+    filters.minPrice,
+    filters.maxPrice
+  ];
+
+  const standardCount = standardFilters.filter(
+    (value) => String(value ?? '').trim() !== ''
+  ).length;
+
+  const attributeCount = Object.values(filters.variantAttributes || {}).filter(
+    (value) => String(value ?? '').trim() !== ''
+  ).length;
+
+  return standardCount + attributeCount;
+}
+
 export default function ShopFilters({
   categories = [],
   selectedCategory,
@@ -10,12 +29,24 @@ export default function ShopFilters({
   onAttributeChange,
   onClear
 }) {
+  const activeFilterCount = countActiveFilters(filters);
+
   return (
     <aside className="shop-filter-panel" aria-label="Filtros del catálogo">
       <div className="shop-filter-panel-heading">
-        <div>
-          <span className="shop-panel-eyebrow">Personaliza tu búsqueda</span>
-          <h2>Filtros</h2>
+        <div className="shop-filter-panel-title">
+          <div>
+            <span className="shop-panel-eyebrow">Personaliza tu búsqueda</span>
+            <h2>Filtros</h2>
+          </div>
+          <span
+            className="shop-active-filter-count"
+            aria-label={`${activeFilterCount} filtros aplicados`}
+            aria-live="polite"
+            title={`${activeFilterCount} filtros aplicados`}
+          >
+            {activeFilterCount}
+          </span>
         </div>
         <button type="button" className="shop-clear-filters" onClick={onClear}>
           Limpiar

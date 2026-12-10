@@ -57,6 +57,7 @@ class AuthService {
       password: payload.password,
       phone: payload.phone || null,
       roles,
+      ...(payload.isSeller ? { locations: payload.locations } : {}),
       status: 'active',
       isActive: true
     });
@@ -78,10 +79,7 @@ class AuthService {
     })
       .select('+passwordHash')
       .populate('roles', 'name permissions isActive deletedAt')
-      .populate({
-        path: 'profile',
-        populate: { path: 'location', select: 'city street postalCode' }
-      });
+      .populate('profile');
 
     if (!user || !user.passwordHash) {
       throw INVALID_CREDENTIALS();

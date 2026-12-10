@@ -1,4 +1,4 @@
-import { apiDelete, apiGet, apiPatch, apiPost } from './api';
+import { apiDelete, apiGet, apiPatch } from './api';
 
 const basePath = '/profile';
 
@@ -18,6 +18,3 @@ export function removeMyAvatar() {
   return apiDelete(`${basePath}/avatar`);
 }
 
-export function enableSellerProfile(payload = {}) {
-  return apiPost(`${basePath}/seller`, payload);
-}

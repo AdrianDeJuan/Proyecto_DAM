@@ -162,21 +162,33 @@ const schemas = {
   },
   Location: {
     type: 'object',
+    required: ['user', 'city', 'latitude', 'longitude'],
     properties: {
       _id: { type: 'string' },
+      user: { type: 'string' },
       city: { type: 'string' },
       street: { type: 'string' },
       postalCode: { type: 'string' },
+      country: { type: 'string' },
+      latitude: { type: 'number', description: 'Coordenada privada, solo en vistas de administración.' },
+      longitude: { type: 'number', description: 'Coordenada privada, solo en vistas de administración.' },
+      publicLatitude: { type: 'number', description: 'Coordenada aproximada expuesta en la tienda pública.' },
+      publicLongitude: { type: 'number', description: 'Coordenada aproximada expuesta en la tienda pública.' },
+      approximationRadiusMeters: { type: 'number' },
       isActive: { type: 'boolean' }
     }
   },
   LocationInput: {
     type: 'object',
-    required: ['city'],
+    required: ['user', 'city', 'latitude', 'longitude'],
     properties: {
+      user: { type: 'string' },
       city: { type: 'string' },
       street: { type: 'string' },
       postalCode: { type: 'string' },
+      country: { type: 'string' },
+      latitude: { type: 'number' },
+      longitude: { type: 'number' },
       isActive: { type: 'boolean' }
     }
   },
@@ -187,6 +199,9 @@ const schemas = {
       city: { type: 'string' },
       street: { type: 'string' },
       postalCode: { type: 'string' },
+      country: { type: 'string' },
+      latitude: { type: 'number' },
+      longitude: { type: 'number' },
       isActive: { type: 'boolean' }
     }
   },
@@ -264,12 +279,7 @@ const schemas = {
       _id: { type: 'string' },
       user: { type: 'string' },
       name: { type: 'string', minLength: 2, maxLength: 120 },
-      phone: { type: 'string', nullable: true },
-      location: {
-        oneOf: [{ type: 'string' },
-        { $ref: '#/components/schemas/Location' }],
-        nullable: true
-      }
+      phone: { type: 'string', nullable: true }
     }
   },
   UserInput: {
@@ -278,10 +288,10 @@ const schemas = {
     properties: {
       name: { type: 'string' },
       email: { type: 'string', format: 'email' },
-      password: { type: 'string', minLength: 12, maxLength: 128, writeOnly: true },
+      password: { type: 'string', minLength: 4, maxLength: 128, writeOnly: true },
       phone: { type: 'string', nullable: true },
       roles: { type: 'array', minItems: 1, items: { type: 'string' } },
-      location: { type: 'string', nullable: true },
+      locations: { type: 'array', minItems: 1, items: { $ref: '#/components/schemas/LocationInput' } },
       status: { type: 'string', enum: ['active', 'inactive', 'suspended'] },
       isActive: { type: 'boolean' }
     }
@@ -292,10 +302,9 @@ const schemas = {
     properties: {
       name: { type: 'string' },
       email: { type: 'string', format: 'email' },
-      password: { type: 'string', minLength: 12, maxLength: 128, writeOnly: true },
+      password: { type: 'string', minLength: 4, maxLength: 128, writeOnly: true },
       phone: { type: 'string', nullable: true },
       roles: { type: 'array', minItems: 1, items: { type: 'string' } },
-      location: { type: 'string', nullable: true },
       status: { type: 'string', enum: ['active', 'inactive', 'suspended'] },
       isActive: { type: 'boolean' }
     }

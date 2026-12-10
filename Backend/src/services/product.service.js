@@ -464,6 +464,22 @@ class ProductService {
           'INVALID_SELLER_RELATION'
         );
       }
+
+      if (hasOwn(payload, 'location')) {
+        const sellerOwnsLocation = await Location.exists({
+          _id: payload.location,
+          user: seller.user,
+          deletedAt: null,
+          isActive: { $ne: false }
+        });
+        if (!sellerOwnsLocation) {
+          throw new AppError(
+            'La ubicación seleccionada no pertenece al vendedor del producto o está inactiva.',
+            409,
+            'LOCATION_NOT_OWNED_BY_SELLER'
+          );
+        }
+      }
     }
   }
 

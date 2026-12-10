@@ -1,19 +1,11 @@
 const User = require('../models/user.model');
 require('../models/role.model');
-require('../models/location.model');
 require('../models/profile.model');
 
 class UserRepository {
   #populate(query) {
-    return query
-      .populate('roles', 'name description permissions isActive deletedAt')
-      .populate({
-        path: 'profile',
-        populate: {
-          path: 'location',
-          select: 'city street postalCode isActive deletedAt'
-        }
-      });
+    return query.populate('roles', 'name description permissions isActive deletedAt')
+      .populate('profile');
   }
 
   async getAll() {
